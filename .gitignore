@@ -1,0 +1,4 @@
+node_modules/
+osm.json
+*.log
+.DS_Store
