@@ -26,11 +26,11 @@ export function controls(state,scene,camera,fx,toast){
  function interact(){
   if(state.race){toast('Заверши заезд или выйди из него в меню');return}
   if(state.drive){
-   if(Math.abs(car.speed)>2.7){toast('Сначала останови машину');return}
+   if(Math.abs(car.speed)>1.1){toast('Сначала останови машину');return}
    let s=Math.sin(car.yaw),c=Math.cos(car.yaw),safe=null;
    for(let [u,v] of [[-1.95,-.23],[1.95,-.23],[-1.88,1.6],[1.88,1.6],[0,2.95],[0,-3.22],[-2.65,0],[2.65,0]]){
     let x=car.x+c*u+s*v,z=car.z-s*u+c*v;
-    if(!penetration(x,z,.44)){safe={x,z};break}
+    if(!penetration(x,z,.44,true)){safe={x,z};break}
    }
    if(!safe){toast('Нет места для выхода. Отъедь от стены');return}
    car.speed=0;slip=0;steer=0;walkX=walkZ=0;
@@ -58,7 +58,7 @@ export function controls(state,scene,camera,fx,toast){
  }
  function hit(p,r,offset){
   let x=p.x-Math.sin(p.yaw)*offset,z=p.z-Math.cos(p.yaw)*offset;
-  let h=penetration(x,z,r);
+  let h=penetration(x,z,r,true);
   if(!h)return;
   p.x+=h.depth*h.x;p.z+=h.depth*h.z;
   if(state.drive){

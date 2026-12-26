@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {Batch,makeSky,nightMats,tint,rgb} from './art.js';
-import {streets,places,random,TAU,clamp,inside,walls,buildIndex,roadIndex,nearRoad,landIndex,areas,dist,penetration,rectWall} from './geo.js';
+import {registerProps,streets,places,random,TAU,clamp,inside,walls,buildIndex,roadIndex,nearRoad,landIndex,areas,dist,penetration,rectWall} from './geo.js';
 import {makeLandmark} from './landmarks.js';
 const size=140,white=0xf2eee3,grass=0xd4e2ad;
 const palette=[0xefc69f,0xffedde,0xf5ebd4,0xe5b593,0xd5d8d1,0xf4debc,0xeae3d8,0xf2dbae,0xdad7c8,0xebc2a8,0xf4f1e9];
@@ -101,6 +101,7 @@ function clearRoad(x,z,margin){
 }
 function tree(b,x,z,h,rng,near,pop=false){
  if(!clearRoad(x,z,1.05)||Math.hypot(x-65,z-82)<18||Math.hypot(x+139,z-29)<20||Math.hypot(x+116,z-22)<12||Math.hypot(x-2191,z-1186)<42)return;
+ (b.obstacles??=[]).push([x,z,.025*h]);
  let color=greens[Math.floor(rng()*greens.length)],r=h*(pop?.155:.315);
  if(pop)color=greens[2+Math.floor(rng()*3)];
  let y=pop?h*.55:h*.69;
@@ -118,6 +119,7 @@ function tree(b,x,z,h,rng,near,pop=false){
 }
 function lamp(b,x,z,dx,dz,big){
  if(!clearRoad(x,z,.35)||Math.hypot(x-1123,z+52)<11)return;
+ (b.obstacles??=[]).push([x,z,.16]);
  let H=big?8.2:4.7;
  b.pole(x,z,.139,.071,H,0,0x353d40,7);
  b.pole(x,z,.26,.18,.81,0,0x47474a,8);
@@ -198,7 +200,7 @@ function chunk(i,j,detail){
   if(park&&k%3===0){if(detail)ball(b,u,.53,v,1.7,1.18,1.52,0x779a39,seed)}
   else tree(b,u,v,5+seed()*5.6,seed,detail&&k%3!==1,seed()<.18)
  }
- return b.finish(detail)
+ let result=b.finish(detail);if(detail)registerProps(result,b.obstacles);return result
 }
 
 function centerSquare(){
@@ -270,7 +272,7 @@ function centerSquare(){
  for(let i=0;i<8;i++)for(let j=0;j<8;j++){
   b.strip('flat',ch.x-8+i*2,ch.z+17+j*2,1,0,2,2,-.028,(i+j)%2?0x5c6366:0xf0e3c9)
  }
- return b.finish()
+ let group=b.finish();registerProps(group,b.obstacles);return group
 }
 const times=[
  {haze:0xd9edf5,top:0x2483d6,sky:0xb6d6fd,ground:0xffe6d3,power:1.54,light:0xffedcf,intensity:2.52,dir:[-79,95,34],cloud:0xfffdfa},
@@ -312,7 +314,7 @@ export function createWorld(scene,renderer){
   sun.shadow.map?.dispose();sun.shadow.map=null
  }
  function remove(g){
-  scene.remove(g);g.children.forEach(m=>m.geometry.dispose())
+  g.userData.releaseProps?.();scene.remove(g);g.children.forEach(m=>m.geometry.dispose())
  }
  function stream(p,instant=false){
   let x=Math.floor(p.x/32),z=Math.floor(p.z/32),key=x+'|'+z;

@@ -20,6 +20,11 @@ export function grid(n){
  const data=new Map(),index=v=>Math.floor(v/n);
  return {
   add(o,x,z,X=x,Z=z){for(let i=index(x);i<=index(X);i++)for(let j=index(z);j<=index(Z);j++){let k=i*10000+j;if(!data.has(k))data.set(k,[]);data.get(k).push(o)}},
+  remove(o,x,z,X=x,Z=z){for(let i=index(x);i<=index(X);i++)for(let j=index(z);j<=index(Z);j++){
+   let k=i*10000+j,list=data.get(k);if(!list)continue;
+   let ix=list.indexOf(o);if(ix>=0)list.splice(ix,1);
+   if(!list.length)data.delete(k)
+  }},
   at(x,z){return data.get(index(x)*10000+index(z))||[]},
   near(x,z,r){let found=new Set;for(let i=index(x-r);i<=index(x+r);i++)for(let j=index(z-r);j<=index(z+r);j++){let list=data.get(i*10000+j);if(list)for(let o of list)found.add(o)}return found}
  }
@@ -96,9 +101,20 @@ export function rectWall(x,z,rx,rz,yaw=0) {
  addWall(polygon(p))
 }
 roundWall(4.32,-6.06,9.65);
-export function penetration(x,z,r){
+const props=grid(14);
+export function registerProps(group,items=[]){
+ for(let item of items){
+  let [x,z,r]=item,b={x,z,r,L:x-r,T:z-r,R:x+r,B:z+r};
+  props.add(b,x-2,z-2,x+2,z+2);
+  item.push(b)
+ }
+ group.userData.releaseProps=()=>{for(let [x,z,r,b] of items)props.remove(b,x-2,z-2,x+2,z+2)}
+}
+export function penetration(x,z,r,decor=false){
  let hit=null,maxDepth=0;
- for(let b of walls.at(x,z)){
+ let nearby=walls.at(x,z);
+ if(decor&&props.at(x,z).length)nearby=nearby.concat(props.at(x,z));
+ for(let b of nearby){
   if(x+r<b.L||x-r>b.R||z+r<b.T||z-r>b.B)continue;
   let dx=x-b.x,dz=z-b.z,d=dx*dx+dz*dz,inner=false;
   if(b.p){

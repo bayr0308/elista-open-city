@@ -94,7 +94,7 @@ function boot(){
   if(state.race)raceTick(dt);
   else if(g){
    let i=g.site,place=places[i];
-   if(place?dist(place,p)<place.range:dist(p,g)<6.5){
+   if((place&&dist(place,p)<place.range)||dist(p,g)<(place?3.5:6.5)){
     let newPlace=place&&!state.visited.includes(i);
     if(newPlace){state.visited.push(i);save()}
     fx.ping(805,.17,.45);
@@ -172,6 +172,7 @@ function boot(){
   iconPos.set(g.x,state.race?6.6:2.6+Math.min(13,d*.028)+Math.sin(elapsed*2.14)*.09,g.z);
   let behind=loc.copy(iconPos).sub(camera.position).dot(camera.getWorldDirection(fwd))<=0;iconPos.project(camera);
   let vis=!behind&&Math.abs(iconPos.x)<.926&&iconPos.y<.74&&iconPos.y>-.6;
+  if((1+iconPos.x)*innerWidth*.5<(innerWidth>720?350:259)&&(1-iconPos.y)*innerHeight*.5<(innerHeight<540?180:260))vis=false;
   $('tag').hidden=!vis||d<5;
   if(vis){
    $('tag').style.left=((1+iconPos.x)*50)+'%';$('tag').style.top=((1-iconPos.y)*50)+'%';$('meters').textContent=meter(d)
@@ -346,7 +347,9 @@ function boot(){
   updateMarker();renderer.render(scene,camera)
  }
  function loop(now){
-  let t=(now-last)/1000;last=now;
+  let t=(now-last)/1000;
+  if(!stop && frame>3 && t<(held.size||state.race||Math.abs(state.player.speed)>.15?.009:.015)){requestAnimationFrame(loop);return}
+  last=now;
   if(!stop&&!document.hidden){
    if(frame>50&&t>.043&&held.size>0)missingFrames++;else missingFrames=Math.max(0,missingFrames-.29);
    if(missingFrames>25&&pixelScale>.72){pixelScale-=.15;resolution();missingFrames=0}
