@@ -26,7 +26,12 @@ async function test(){
   p.on('dialog',async dialog=>{errors.push(dialog.message());await dialog.dismiss()});
   await p.addInitScript(()=>{
    let bridge;
-   const facts=window.seen={};
+   const facts=window.seen={links:0};
+   // Observe actual WebGL program links in this disposable browser only.
+   // Fixed instancing buffers should prevent links when larger flocks,
+   // distant trees and the pond camera first become visible.
+   const gl=WebGL2RenderingContext.prototype,link=gl.linkProgram;
+   gl.linkProgram=function(program){facts.links++;return link.call(this,program)};
    Object.defineProperty(window,'ElistaWeb',{configurable:true,get:()=>bridge,set(api){
     bridge=api;
     const event=api.event,frame=api.update;
@@ -45,6 +50,9 @@ async function test(){
   const read=()=>p.evaluate(()=>window.seen);
   await p.goto('http://127.0.0.1:'+server.address().port+'/');await ready();
   let facts=await read();
+  const startup=facts.links;
+  const checkShaders=process.argv.includes('--check-shaders');
+  if(checkShaders)assert(startup>0,'Missing WebGL link events');
   assert.equal(facts.frame[5],1);assert.equal(facts.venues.coords.length,18);
   await p.keyboard.press('f');await p.waitForFunction(()=>seen.frame[5]===0);
   await p.keyboard.press('f');await p.waitForFunction(()=>seen.frame[5]===1);
@@ -75,6 +83,8 @@ async function test(){
   finally{await p.keyboard.up('w')}
   await p.keyboard.press('e');
   await p.waitForFunction(()=>seen.lastSound==='ducks',undefined,{timeout:2800});
+  const newLinks=(await read()).links-startup;
+  if(checkShaders)assert.equal(newLinks,0,'Unexpected shader link after entering flight or visiting the pond');
   await p.keyboard.press('m');await click('landmarks');await click('pick0');await click('travel');
   await p.waitForFunction(()=>seen.frame[5]===1&&Math.abs(seen.frame[0]+19.7)<.2);
   await p.keyboard.press('m');await click('venues');
@@ -99,6 +109,7 @@ async function test(){
   await p.waitForFunction(()=>seen.route.kind==='free');
   assert.equal((await read()).save.cash,0);
   await p.reload();await ready();
+  const resuming=(await read()).links;
   await p.keyboard.press('f');await p.waitForFunction(()=>seen.frame[5]===0);
   await p.keyboard.down('w');
   try{await p.waitForFunction(()=>seen.frame[1]<15.3,undefined,{timeout:4600})}
@@ -106,6 +117,10 @@ async function test(){
   await p.waitForFunction(()=>seen.frame[20]===8,undefined,{timeout:4100});
   await p.keyboard.press('e');
   await p.waitForFunction(()=>seen.lastSound==='birds',undefined,{timeout:3100});
+  await p.waitForTimeout(540);
+  const feeding=(await read()).links-resuming;
+  if(checkShaders)assert.equal(feeding,0,'Unexpected shader link on first feeding');
+  console.log('WebGL links · startup',startup,'· flight and pond',newLinks,'· walk and feeding',feeding);
   assert.deepEqual(errors,[]);
   console.log('OK · Actual Unity player · walking · car · cafés · bicycle · map · pond · ducks · flight · weather · pigeons · saved order · cancellation')
  }finally{

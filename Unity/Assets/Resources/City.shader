@@ -93,6 +93,8 @@ Shader "Elista/City" {
    #pragma vertex vert
    #pragma fragment frag
    #pragma multi_compile_instancing
+   // Keep one WebGL uniform layout for trees, birds and furniture.
+   #pragma instancing_options forcemaxcount:128
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
    #pragma multi_compile_fragment _ _SHADOWS_SOFT
    struct vary {
@@ -370,6 +372,8 @@ Shader "Elista/City" {
    #pragma vertex sv
    #pragma fragment sf
    #pragma multi_compile_instancing
+   // Keep one WebGL uniform layout for trees, birds and furniture.
+   #pragma instancing_options forcemaxcount:128
    float3 _LightDirection;
    struct shadowVary {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;};
    shadowVary sv(app v){

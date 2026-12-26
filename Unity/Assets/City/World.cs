@@ -89,7 +89,7 @@ namespace Elista
             cover=new Batch(art.Mat("roof"),true,true);
             all=new[]{grass,paving,asphalt,water,flat,walls,decals,brands,plates,lit,ao,signs,pool,halo,interiors,cover};
             for(int j=0;j<9;j++){
-                trees[j]=new Matrix4x4[480];
+                trees[j]=new Matrix4x4[128];
                 modes[j]=new RenderParams(art.parts["tree"+j][0].material){
                     receiveShadows=j<6,shadowCastingMode=j<3?ShadowCastingMode.On:ShadowCastingMode.Off,
                     layer=0,lightProbeUsage=LightProbeUsage.Off,reflectionProbeUsage=ReflectionProbeUsage.Off

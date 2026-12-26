@@ -62,6 +62,19 @@ namespace Elista
         public Vector2 Position=>pos;
 
         #if UNITY_WEBGL && !UNITY_EDITOR
+        // The splash still covers the first two frames (totalTime <= .168 s).
+        // Draw the same no-shadow pass as the lake on frame one so the driver
+        // does not need to link a new program during the player's first visit.
+        UnityEngine.Rendering.Universal.UniversalAdditionalCameraData firstFrame;
+        void PrepareWaterPass()
+        {
+            if(firstFrame){
+                firstFrame.renderShadows=true;
+                firstFrame=null;
+            }else if(totalTime==0&&view.TryGetComponent(out UnityEngine.Rendering.Universal.UniversalAdditionalCameraData data)&&data.renderShadows){
+                data.renderShadows=false;firstFrame=data;
+            }
+        }
         [DllImport("__Internal")] static extern int Elista_Read([In,Out]float[] axis);
         [DllImport("__Internal")] static extern void Elista_Frame(float[] frame,int count);
         [DllImport("__Internal")] static extern void Elista_Message(string topic,string data);
@@ -195,6 +208,7 @@ namespace Elista
             if(!ready)return;
             #if UNITY_WEBGL && !UNITY_EDITOR
             if(paused)return;
+            if(totalTime==0||firstFrame)PrepareWaterPass();
             keys=Elista_Read(axis);
             #else
             EditorKeys();
