@@ -20,7 +20,7 @@ const asset=(needle,key)=>{
  return 'Build/'+leaf+'?v='+stamp;
 };
 const config={dataUrl:asset('.data','Elista'),frameworkUrl:asset('.framework.js','Elista'),codeUrl:asset('.wasm','Elista'),
-  streamingAssetsUrl:'StreamingAssets',companyName:'Elista Open City',productName:'Элиста 08',productVersion:'2.1.0',loader:asset('.loader.js','Elista')};
+  streamingAssetsUrl:'StreamingAssets',companyName:'Elista Open City',productName:'Элиста 08',productVersion:'2.2.0',loader:asset('.loader.js','Elista')};
 const code=esbuild.buildSync({entryPoints:[path.join(root,'web/main.js')],target:'es2020',bundle:true,format:'iife',minify:!dev,
   define:{__PLAYER__:JSON.stringify(config)},legalComments:'inline',write:false}).outputFiles[0].text;
 const html=get('src/page.html').replace('/*STYLE*/',()=>fonts+get('src/style.css')+get('web/city.css')+get('web/vista.css'))

@@ -67,7 +67,7 @@ namespace Elista
         readonly Clip[] clips;
         readonly bool cyclist;
         readonly float factor;
-        readonly Transform wheelF,wheelB;
+        readonly Transform wheelF,wheelB,eyeL,eyeR,lowerLip;
         float phase,spin,blend;
         int previous;
         public Motion(Transform parent,Part m,SkinnedMeshRenderer smr)
@@ -79,11 +79,28 @@ namespace Elista
                 var t=bones[j]=Geo.Parent(m.names[j],m.parents[j]<0?parent:bones[m.parents[j]]);
                 if(m.names[j]=="front wheel")wheelF=t;
                 if(m.names[j]=="back wheel")wheelB=t;
+                if(m.names[j]=="lid-1")eyeL=t;
+                if(m.names[j]=="lid1")eyeR=t;
+                if(m.names[j]=="lip")lowerLip=t;
             }
             smr.bones=bones;
             smr.rootBone=parent;
             smr.localBounds=new Bounds(Vector3.up, new Vector3(2.4f,2.7f,3.2f));
             Step(0,0,false);
+        }
+
+        // Apply after the baked body pose. The small blinks and speech
+        // motion use existing bone weights and never allocate a new mesh.
+        public void Expression(float phase,float talking=0)
+        {
+            if(!eyeL||!eyeR)return;
+            float pulse=Repeat(phase+Sin(phase*.47f)*.398f,3.825f);
+            float eye=1-.96f*SmoothStep(0,1,1-Abs(pulse-.887f)/.089f);
+            eyeL.localScale=eyeR.localScale=new Vector3(1,eye,1);
+            if(talking>.001f&&lowerLip){
+                float syllable=Clamp01(.44f+.32f*Sin(phase*23)+.28f*Cos(phase*14));
+                lowerLip.localPosition+=Vector3.down*(talking*.0067f*syllable);
+            }
         }
 
         public void Step(float dt,float speed,bool airborne)
@@ -165,6 +182,7 @@ namespace Elista
                 for(int h=0;h<clips.Length;h++)clips[h]=new Clip(r,length);
             }
             mesh.RecalculateBounds();
+            if(label=="wipers")mesh.bounds=new Bounds(new Vector3(0,1.14f,.72f),new Vector3(1.63f,.61f,.94f));
             if(!skinned)mesh.UploadMeshData(true);
         }
     }
@@ -192,7 +210,7 @@ namespace Elista
                 renderer.sharedMaterial=p.material;
                 renderer.lightProbeUsage=LightProbeUsage.Off;
                 renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
-                if(p.style=="ao"||p.style=="pool"||p.style=="lit"||p.style=="tile")
+                if(p.style=="ao"||p.style=="pool"||p.style=="lit"||p.style=="tile"||p.style=="glass")
                     renderer.shadowCastingMode=ShadowCastingMode.Off;
                 renderer.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
             }
@@ -260,9 +278,12 @@ namespace Elista
             var key=string.IsNullOrEmpty(map)?surface:surface+"@"+map;
             if(accent)key+="/illuminated";
             if(materials.TryGetValue(key,out var mat))return mat;
-            mat=new Material(shader){name=key,enableInstancing=surface=="leaves"||surface=="vehicle"||surface=="streetprop"||surface=="wild"||surface=="meadow"};
+            mat=new Material(shader){name=key,enableInstancing=surface=="leaves"||surface=="vehicle"||surface=="vehicleFar"||surface=="streetprop"||surface=="wild"||surface=="meadow"};
             int code=surface switch{
-                "vehicle"=>13,"facade"=>1,"gold"=>2,"paint" or "metal"=>3,"leaves"=>4,
+                "vehicle"=>13,"facade"=>1,"gold"=>2,"paint"=>3,"leaves" or "hedges"=>4,
+                "wheel"=>27,"metal"=>28,"vehicleFar"=>29,"cabin" or "driver"=>30,"number"=>31,"tailored"=>32,"masonry"=>33,
+                "gauges" or "speedNeedle" or "revNeedle" or "steering"=>34,"mirrors"=>35,
+                "grip" or "sleeveL" or "sleeveR"=>36,"wipers"=>37,
                 "glass"=>5,"lenses"=>12,"window"=>6,"lit" or "lamp"=>7,
                 "sign" or "brands" or "numbers"=>8,"ao"=>9,"pool"=>10,"stops" or "head"=>11,
                 "tile"=>14,"street"=>15,"grass"=>16,"water"=>17,"halo"=>19,"panorama"=>20,
@@ -272,12 +293,19 @@ namespace Elista
             mat.SetFloat("_Floodlit",accent?1:0);
             if(!string.IsNullOrEmpty(map))mat.SetTexture("_BaseMap",maps[map]);
             if(code==1)mat.SetTexture("_NightMap",maps["night"]);
+            if(code==6)mat.SetTexture("_NightMap",maps["civicNight"]);
             if(code==9||code==10||code==19||code==24){
                 mat.renderQueue=code==9?3000:3010;
                 mat.SetInt("_Src",(int)BlendMode.SrcAlpha);
                 mat.SetInt("_Dst",(int)(code==9?BlendMode.OneMinusSrcAlpha:BlendMode.One));
                 mat.SetInt("_Depth",0);
                 mat.SetFloat("_Bias",-2);
+            }
+            if(code==5){
+                mat.renderQueue=2990;
+                mat.SetInt("_Src",(int)BlendMode.SrcAlpha);
+                mat.SetInt("_Dst",(int)BlendMode.OneMinusSrcAlpha);
+                mat.SetInt("_Depth",0);
             }
             if(surface=="decal")mat.SetFloat("_Bias",-2);
             materials.Add(key,mat);

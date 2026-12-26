@@ -124,7 +124,7 @@ namespace Elista
             flat.Quad(a.At(y),b.At(y),d.At(y),c.At(y),Vector3.up,tone);
             flat.Quad(a.At(y-h),c.At(y-h),d.At(y-h),b.At(y-h),Vector3.down,RGB(0x9a8b7b));
         }
-        void WindowTrim(Outline o,Vector2 center,Vector2 axis,float len,float y,float h,int levels,int count,int style,int first,bool shop,bool front)
+        void WindowTrim(Outline o,Vector2 center,Vector2 axis,float len,float y,float h,int levels,int count,int style,int first,bool shop,bool front,int opening)
         {
             var n=axis.Right();
             var stone=RGB(style==1?0xc2bdb2:style==4?0xffeed6:0xebe6d9);
@@ -137,10 +137,19 @@ namespace Elista
             }
             if(formal&&levels>1||shop)Sill(center,axis,len+.092f,y+h,.247f,.131f,stone);
             if(!front&&!formal&&level==0)return;
+            if(len>5.47f&&(cottage||style==14||style==2||style==3)){
+                var accent=RGB(style==14?0xbc8563:cottage?0xf0dfbb:style==3?0xb6856c:0xeddbc1);
+                Sill(center,axis,len+.11f,y+h*levels-.166f,.18f,.128f,accent);
+                if(cottage||style==14)for(int k=-1;k<=1;k+=2){
+                    var corner=center+axis*(k*(len*.5f-.171f));
+                    flat.Box(corner+n*.049f,y+h*levels*.5f,.316f,h*levels,.127f,axis,accent);
+                }
+                if(level>0&&cottage&&levels>1)Sill(center,axis,len+.092f,y+h,.141f,.126f,accent);
+            }
             int limit=level==0?1:level==1?(front?4:2):8;
             for(int b=0;b<count;b++){
                 var c=center+axis*((b+.5f)*bay-.5f*len);
-                bool doorway=front&&Abs((b+.5f)*bay-.5f*len)<1.17f;
+                bool doorway=opening==b;
                 bool blocked=o.door>=0&&(city.stops[o.door].wall-c).sqrMagnitude<(o.door<city.cafes?26:9);
                 bool balcony=!formal&&!cottage&&len>=12&&b%4==1&&b<count-1;
                 if(formal&&levels>=2&&b>0&&level>0&&b%2==1){
@@ -149,7 +158,7 @@ namespace Elista
                     flat.Box(rib+n*.064f,y+levels*h-.547f,.433f,.21f,.293f,axis,stone);
                 }
                 for(int f=0;f<Min(levels,limit);f++){
-                    if(f==0&&(shop||doorway||blocked)||f>0&&balcony)continue;
+                    if(f==0&&(shop||doorway||blocked)||f>0&&(balcony||doorway&&!cottage&&!formal))continue;
                     float baseY=y+h*f;
                     int col=((first+3*f)%16+b)%16;
                     // Identical proportions to the 128 px cells in src/facades.js.
@@ -160,14 +169,33 @@ namespace Elista
                     float lower=baseY+h*(1-(top+glass+2)/128);
                     float upper=baseY+h*(1-(top-3)/128);
                     Sill(c,axis,w+.07f,lower,.172f,.084f,stone);
-                    if(!(formal||cottage||(front&&f<2)))continue;
+                    if(!(formal||cottage||front&&f<3||level>1&&f<2))continue;
                     Sill(c,axis,w+.139f,upper+.101f,.154f,.113f,stone);
-                    if(!formal&&(!front||f>=2))continue;
+                    if(!formal&&!cottage&&level==0)continue;
+                    float rise=upper-lower;
+                    var frame=RGB(cottage?0xf9eed6:0xfcfaf3);
+                    int panes=width>=70?3:2;
+                    if(level>0&&(front||cottage||f<3)){
+                        for(int m=1;m<panes;m++){
+                            var mullion=c+axis*((m/(float)panes-.5f)*bay*width/128);
+                            flat.Face(mullion+n*.042f,lower+.033f,axis,.044f,rise-.079f,frame);
+                        }
+                        if(col%5==1||style==4||style==8)
+                            flat.Face(c+n*.044f,upper-rise*.33f,axis,bay*width/128,.044f,frame);
+                    }
+                    if(level>0&&cottage&&front&&(o.id&3)==2){
+                        var wood=RGB(style==8?0x516f6a:0x567475);
+                        for(int t=-1;t<=1;t+=2){
+                            var board=c+axis*(t*(w*.5f+.213f))+n*.066f;
+                            flat.Box(board,lower+rise*.5f,.353f,rise,.093f,axis,wood);
+                            walls.Face(board+n*.051f,lower+.079f,axis,.298f,rise-.154f,wood,Fitting(7));
+                        }
+                    }
                     for(int j=-1;j<=1;j+=2){
                         var u=c+axis*(j*(w*.5f-.035f));
                         var tint=RGB(0xb7a58d);
-                        flat.Face(u+n*.079f,lower,axis,.081f,upper-lower,stone);
-                        flat.Face(u-axis*(j*.041f)+n*.039f,lower,-n*j,.079f,upper-lower,tint);
+                        flat.Face(u+n*.094f,lower,axis,.087f,upper-lower,stone);
+                        flat.Face(u-axis*(j*.041f)+n*.047f,lower,n*j,.094f,upper-lower,tint);
                     }
                 }
             }

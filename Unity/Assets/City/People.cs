@@ -21,6 +21,38 @@ namespace Elista
         }
         readonly List<Citizen> locals=new(36);
         Citizen chatting,talkingTo;
+        Transform playerHead;
+        float glanceAside,glanceDown,restTime;
+        // Approach from the side and the listener turns their head toward
+        // the speaker. Leave footsteps and the camera direction independent.
+        void Listen()
+        {
+            if(!Foot||active!=null||speed>.166f||airborne||Flying){
+                restTime=glanceAside=glanceDown=0;
+                return;
+            }
+            restTime+=dt;
+            // Wait for the idle clip to finish blending with the running pose.
+            if(restTime<.14f)return;
+            playerHead??=walker.motion.Bone("head");
+            float aside=0,down=0;
+            if(talkingTo!=null){
+                var delta=talkingTo.current+talkingTo.offset-pos;
+                float angle=Diff(yaw,Angle(delta));
+                float amount=Clamp01((1.83f-Abs(angle))/.73f);
+                aside=Clamp(-angle*Rad2Deg*.836f,-46,46)*amount;
+                down=(talkingTo.seated?13.5f:2f)*amount;
+                if(chatting==talkingTo)down+=2.32f*Sin(totalTime*5.61f)*amount;
+            }else if(zoom<-.43f){
+                float angle=Diff(yaw,look+PI);
+                float blend=Clamp01((.89f-Abs(angle))*2.2f)*Clamp01((-zoom-.43f)/.23f);
+                aside=-angle*Rad2Deg*.61f*blend;
+                down=Clamp((playerHead.position.y-view.transform.position.y)*22,-8,8)*blend;
+            }
+            glanceAside=Lerp(glanceAside,aside,Ease(5.1f,dt));
+            glanceDown=Lerp(glanceDown,down,Ease(5.1f,dt));
+            playerHead.localRotation*=Quaternion.Euler(glanceDown,glanceAside,glanceAside*.073f);
+        }
         float talkUntil,nextLine,phraseAt;
         bool speechVisible;
         static Vector2 Square(float x,float z)=>new Vector2(x*Cos(.224f)+z*Sin(.224f),z*Cos(.224f)-x*Sin(.224f));
@@ -73,13 +105,13 @@ namespace Elista
             Pair(2,5,Square(-5.96f,9.17f),Square(-.41f,.84f),"Давай у фонтана!","Успеем до заката?",true);
             Stroll(1,Square(-9.45f,9.5f),Square(-9.45f,-24.4f),1.28f,"Менд!","К Золотым воротам? Через дорогу и по аллее.");
             Stroll(6,Square(-10.49f,9.5f),Square(-10.49f,-24.4f),1.28f,"Сегодня идём пешком.","Слева за площадью начинается парк.");
-            Stroll(3,Square(3.21f,19),Square(-11.31f,13.43f),1.17f,"Голубей видишь?","Подойди потихоньку и угости их зерном.");
-            Stroll(2,Square(-3.17f,9.42f),Square(-2.39f,42.33f),1.53f,"Красиво тут вечером.","Выше всего можно подняться в режиме полёта.");
-            Pair(5,6,Square(11.62f,10.76f),Square(1,-.28f),"Встречаемся в семь?","Договорились. У Пагоды.");
-            Pair(1,4,Square(4.87f,-18.54f),Square(.31f,1),"До хурула далеко?","Минут пятнадцать пешком.",true);
+            Stroll(7,Square(3.21f,19),Square(-11.31f,13.43f),1.17f,"Голубей видишь?","Подойди потихоньку и угости их зерном.");
+            Stroll(8,Square(-3.17f,9.42f),Square(-2.39f,42.33f),1.53f,"Красиво тут вечером.","Выше всего можно подняться в режиме полёта.");
+            Pair(9,10,Square(11.62f,10.76f),Square(1,-.28f),"Встречаемся в семь?","Договорились. У Пагоды.");
+            Pair(11,12,Square(4.87f,-18.54f),Square(.31f,1),"До хурула далеко?","Минут пятнадцать пешком.",true);
             Stroll(3,Square(16.79f,-19.7f),Square(16.79f,38),1.33f,"Куда торопишься?","Попробуй объехать всю площадь.");
-            Stroll(5,Square(-8.1f,38.81f),Square(17.92f,38.81f),1.08f,"Поедем в Сити-Чесс?","Поищи его на карте.");
-            Stroll(2,Square(-12.15f,-21.5f),Square(22.8f,-20.71f),1.39f,"Уже был у арки?","Южный вход вон в той стороне.");
+            Stroll(9,Square(-8.1f,38.81f),Square(17.92f,38.81f),1.08f,"Поедем в Сити-Чесс?","Поищи его на карте.");
+            Stroll(12,Square(-12.15f,-21.5f),Square(22.8f,-20.71f),1.39f,"Уже был у арки?","Южный вход вон в той стороне.");
             for(int j=0;j<2;j++){
                 var p=Square(-5.55f+j*.97f,25.24f);
                 Add(j==0?6:1,p,p,PI+.224f,j==0?"На лавочке так хорошо.":"Отдохнём немного?","У дома шахмат тоже есть где посидеть.",true,j==0);
@@ -87,16 +119,16 @@ namespace Elista
             Stroll(4,new Vector2(-14.35f,-95.31f),new Vector2(6.81f,-99.52f),1.09f,"Видел сувениры?","За углом ещё одна витрина.");
             Pair(6,1,new Vector2(-1.83f,-102.72f),new Vector2(.88f,-.21f),"Менд! Как дела?","Заходи на чай.",true);
             Stroll(2,new Vector2(42.4f,-108.04f),new Vector2(83.96f,-117.34f),1.22f,"Иду за пиццей.","Посмотри, как светятся витрины.");
-            Pair(5,3,new Vector2(55.48f,-115.11f),new Vector2(.96f,-.44f),"Встретимся после работы?","Хорошо, я у кафе.",true);
-            Pair(4,5,new Vector2(-414.06f,-1542.13f),new Vector2(1,.49f),"Видишь камыши?","Посмотри, как в воде отражаются дома.",true);
+            Pair(11,7,new Vector2(55.48f,-115.11f),new Vector2(.96f,-.44f),"Встретимся после работы?","Хорошо, я у кафе.",true);
+            Pair(8,9,new Vector2(-414.06f,-1542.13f),new Vector2(1,.49f),"Видишь камыши?","Посмотри, как в воде отражаются дома.",true);
             Stroll(3,new Vector2(-445.21f,-1531.89f),new Vector2(-420.52f,-1519.08f),1.17f,"Менд!","Хорошо гулять у воды.");
             var arch=city.places[2].center;
             Pair(2,3,arch+Square(-9,6),Square(.49f,1),"Под аркой проедет машина?","Да, через центральный пролёт.");
             var gates=city.places[1].center;
-            Pair(1,6,gates+Square(8,3),Square(1,.54f),"А это Алтн Босх!","За воротами парк «Дружба».",true);
+            Pair(7,12,gates+Square(8,3),Square(1,.54f),"А это Алтн Босх!","За воротами парк «Дружба».",true);
             var shrine=city.places[3].center;
             Pair(4,5,shrine+Square(-4,39),Square(1,.11f),"Весь хурул в кадр вошёл?","Попробуй отойти к южному входу.");
-            Stroll(2,shrine+Square(-17,32),shrine+Square(17,32),1.26f,"Вот это высота!","Хурул особенно красив на закате.");
+            Stroll(10,shrine+Square(-17,32),shrine+Square(17,32),1.26f,"Вот это высота!","Хурул особенно красив на закате.");
             Stroll(1,shrine+Square(1.7f,68),shrine+Square(1.7f,32),.93f,"Менд!","Обойди храм по дорожке.");
             var chess=city.places[4].center;
             Pair(3,6,chess+new Vector2(9.81f,23.41f),Vector2.up,"Конём на эф-три?","А я бы пошёл пешкой.");
@@ -105,7 +137,7 @@ namespace Elista
                 var s=city.stops[j];var across=s.normal.Right();
                 var p=s.wall+s.normal*1.97f+across*2.38f;
                 if(!city.Clear(p,.58f))continue;
-                Add(j%6+1,p,p,Angle(-across+s.normal*.24f),j%2==0?"Вам с собой?":"Курьер уже едет?",
+                Add((j+6)%12+1,p,p,Angle(-across+s.normal*.24f),j%2==0?"Вам с собой?":"Курьер уже едет?",
                     "Здесь можно взять заказ в Foodster.",false,true);
             }
         }
@@ -125,7 +157,16 @@ namespace Elista
                     motion.Bone("forearm"+suffix).localRotation=Quaternion.Euler(-24,0,-12*dir);
                 }
             }
-            a.head.localRotation=Quaternion.Euler(4*Sin(phase*1.55f)+talk*5*Sin(phase*8),13*Sin(phase*.914f),3.7f*Cos(phase*.71f));
+            a.person.motion.Expression(phase,talk);
+            float side=13*Sin(phase*.914f),tilt=4*Sin(phase*1.55f)+talk*5*Sin(phase*8);
+            var toward=pos-a.current-a.offset;
+            if(Foot&&!Flying&&toward.sqrMagnitude<15){
+                float turn=Diff(a.yaw,Angle(toward));
+                float engaged=Clamp01((1.83f-Abs(turn))/.67f)*Clamp01((15-toward.sqrMagnitude)/6);
+                side=Lerp(side,Clamp(-turn*Rad2Deg,-48,48)+side*.23f,engaged);
+                if(a.seated)tilt-=11*engaged;
+            }
+            a.head.localRotation=Quaternion.Euler(tilt,side,3.7f*Cos(phase*.71f));
             if(a.cup){
                 float sip=Pow(Max(0,Sin(phase*.779f)),9);
                 a.upper.localRotation=Quaternion.Euler(-17-sip*24,1,7);

@@ -49,7 +49,7 @@ function rig() {
   return {bone,bones,roots:[pelvis],pelvis,chest,head,sides};
 }
 
-function tailor(v, rig, kit) {
+function tailor(v, rig, kit, pattern=null, variant=v) {
   const {pelvis,chest,head,sides}=rig;
   const hero = !v, longHair = v===2 || v===4 || v===6;
   const [red, dark, ivory, pants] = kit?.colors ?? outfits[v];
@@ -61,10 +61,18 @@ function tailor(v, rig, kit) {
     return colorCache.get(c);
   }
   const shade = (c,k)=>rgb(c).clone().multiplyScalar(k).getHex();
-  const positions=[], colors=[], idx=[], weights=[], faces=[];
+  const positions=[], colors=[], idx=[], weights=[], faces=[], uv=[];
+  // The WebGL catalogue stores material IDs and a rest-space weave in the
+  // same skinned surface, including accessories attached to courier rigs.
+  let finish=1;
+  const material=id=>{finish=id;};
   function vertex(p, color, bone) {
     const c=rgb(color);
     colors.push(c.r,c.g,c.b);
+    if(pattern){
+      colors.push(finish);
+      uv.push(p[0]+p[2]*.663,p[1]-p[2]*.194);
+    }
     positions.push(...p);
     if (Array.isArray(bone)) {
       idx.push(bone[0].idx,bone[1].idx,0,0);
@@ -132,6 +140,11 @@ function tailor(v, rig, kit) {
     }
   }
   const joint=(a,b,c,t)=>t<-.999?a:t>.999?c:t<0?[a,b,1+t]:[b,c,t];
+  if(pattern) {
+    pattern({v:variant,rig,kit,vertex,loft,oval,block,panel,faces,shade,joint,material,positions,colors,uv});
+    material(1);
+    return complete();
+  }
   const skinDark=shade(skin,.77);
 
   // A relaxed training jacket. Ribbing at waist and collar, contrasting
@@ -391,15 +404,20 @@ function tailor(v, rig, kit) {
     block(chest,scarf,.082,1.345,-.138,.065,.222,.019,.018);
   }
 
+  return complete();
+
+  function complete() {
   kit?.decorate({hero,rig,loft,block,oval,panel,faces,vertex});
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,pattern?4:3));
+  if(pattern)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setAttribute('skinIndex',new T.Uint16BufferAttribute(idx,4));
   g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
   g.setIndex(faces);
   g.computeVertexNormals();
   return g;
+  }
 }
 
 // Ankle trajectories from toe-off through recovery to the next heel strike.
@@ -425,7 +443,7 @@ const path=(k,u,r,s=0,end=s)=>lerp(sample(walkSwing[k],u,s,end),sample(runSwing[
 const soft=x=>clamp(x)**2*(3-2*clamp(x));
 const footY=toe=>ankleY*cos(toe)+max(.078*sin(toe),-.19*sin(toe));
 
-function animate({sides,pelvis,chest,head},v,loaded) {
+function animate({sides,pelvis,chest,head},v,loaded,nuance=false) {
   let time=v*.94, cycle=(v*.371)%1, speed=0, jump=0;
   const height=outfits[v][6], upper=hipY-kneeY, lower=kneeY-ankleY;
   return (dt,velocity=0,airborne=false)=>{
@@ -440,7 +458,10 @@ function animate({sides,pelvis,chest,head},v,loaded) {
     cycle=(cycle+dt*cadence*active*(1-jump*.87))%1;
     const pulse=cos((cycle+.083*run)*tau);
     const breath=sin(time*2.35);
-    const idleTwist=sin(.91*time+.8);
+    const idleTwist=sin((nuance?2.35:.91)*time+.8);
+    const rest=nuance?(1-active)*(1-jump):0;
+    const favoured=v%2?1:-1;
+    const settle=rest*favoured*(.79+.16*breath);
     const bob=cos((cycle-lerp(.03,contact*.5-.021,run))*tau*2);
     const walkHeight=.916-.024*bob;
     const runHeight=.866-.073*bob;
@@ -448,9 +469,12 @@ function animate({sides,pelvis,chest,head},v,loaded) {
     const sway=active*(1-jump)*sin(cycle*tau)*(.03-run*.018);
     const torsoTwist=(.096+.064*run)*active*pulse;
     const lean=-.022-active*(.035+.16*run+.046*sprint)-jump*.083;
-    pelvis.rotation.y=-torsoTwist*.69;
+    pelvis.rotation.y=-torsoTwist*.69+.057*settle;
+    pelvis.rotation.z=.025*settle;
     chest.rotation.set(lean,torsoTwist-pelvis.rotation.y+.027*idleTwist*(1-active),sway*.65,'YXZ');
-    head.rotation.set(-lean*.74+.017*breath,-torsoTwist*.84+idleTwist*.105*(1-active),-sway);
+    chest.rotation.z-=.054*settle;
+    chest.rotation.y-=.088*settle;
+    head.rotation.set(-lean*.74+.017*breath+rest*.021,-torsoTwist*.84+idleTwist*.105*(1-active),-sway+.015*settle);
 
     for (const leg of sides) {
       const {s}=leg;
@@ -469,11 +493,11 @@ function animate({sides,pelvis,chest,head},v,loaded) {
         toe=path(2,u,run);
         y=footY(toe)+path(1,u,run,.205*run,-.142*run);
       }
-      leg.z=lerp(.047*s,z+s*hipX*sin(pelvis.rotation.y),active);
+      leg.z=lerp(.047*s,z+s*hipX*sin(pelvis.rotation.y),active)+.021*s*rest;
       leg.y=lerp(ankleY,y,active);
       leg.toe=toe*active;
     }
-    pelvis.position.set(-sway+.006*idleTwist*(1-active),lerp(h,.934,jump),0);
+    pelvis.position.set(-sway+.006*idleTwist*(1-active)+.025*settle,lerp(h,.934,jump),0);
 
     for (const leg of sides) {
       const {s,thigh,knee,calf,shoe,shoulder,elbow,forearm}=leg;
@@ -489,31 +513,32 @@ function animate({sides,pelvis,chest,head},v,loaded) {
       // straighter pose than either endpoint. Keep its sole above the floor.
       if (jump>.001) pelvis.position.y=max(pelvis.position.y,
         upper*cos(a)+lower*cos(a+b)+footY(foot));
-      const spread=s*(.084*(1-active)+.012+.085*jump);
+      const spread=s*(.084*(1-active)+.012+.085*jump)-.052*settle;
       thigh.rotation.set(a,-s*.058*(1-active),spread,'YZX');
       knee.rotation.x=calf.rotation.x=b*.5;
       shoe.rotation.set(foot-a-b,-s*(.057+.066*(1-active)),-spread*.72);
       const swing=pulse*s*active;
       const back=.144+active*(.054+.217*run);
-      const arm=-back+swing*(.375+.459*run)+s*breath*.026*(1-active);
-      const flex=.305+active*(.14+.886*run)+swing*(.112+.118*run);
+      const arm=-back+swing*(.375+.459*run)+s*breath*.026*(1-active)-.053*rest+.086*settle*s;
+      const flex=.305+active*(.14+.886*run)+swing*(.112+.118*run)+rest*.146-.113*settle*s;
       shoulder.rotation.set(lerp(arm,raised?-1.19:.64,jump),0,s*(.107+.043*active+.25*jump+(loaded?.065:0)),'ZXY');
       elbow.rotation.x=forearm.rotation.x=lerp(flex,raised?.68:1.41,jump)*.5;
-      forearm.rotation.z=-s*(.135+.085*run);
+      forearm.rotation.z=-s*(.135+.085*run+.032*rest);
     }
   };
 }
 
 // Optional equipment is skinned into the same mesh so the number of draw
 // calls stays constant, even for an outfit with animated accessories.
-export function makeRunner(variant=0,kit=null) {
+export function makeRunner(variant=0,kit=null,pattern=null) {
   const index=Math.abs(Math.trunc(variant));
   const v=index?1+((index-1)%6):0;
   const root=new T.Group();
   const skeleton=rig();
+  pattern?.prepare?.(skeleton,index);
   kit?.extendRig?.(skeleton);
   const cache=kit?.cache ?? geometryCache;
-  const geometry=cache[v] ??= tailor(v,skeleton,kit);
+  const geometry=pattern?tailor(v,skeleton,kit,pattern,index):(cache[v] ??= tailor(v,skeleton,kit));
   const body=new T.SkinnedMesh(geometry,fabric);
   body.add(...skeleton.roots);
   body.bind(new T.Skeleton(skeleton.bones));
@@ -522,7 +547,7 @@ export function makeRunner(variant=0,kit=null) {
   body.scale.setScalar(outfits[v][6]);
   if (v && !(v%2)) body.scale.x*=.93;
   root.add(body);
-  root.userData.step=kit?.animate?.(skeleton,v,body.scale.y) ?? animate(skeleton,v,!!kit);
+  root.userData.step=kit?.animate?.(skeleton,v,body.scale.y) ?? animate(skeleton,v,!!kit,!!pattern);
   root.userData.step(0);
   return root;
 }

@@ -203,6 +203,7 @@ function panel(id){
  switch(id){
   case 'menu':
    content=resume+action('map','Карта Элисты','map','M')+(!state.race?action('food',active()?'Мой заказ Foodster':'Заказы Foodster','food','G','row green')+action('bike',ride===2?'Слезть с велосипеда':'Велосипед Foodster','bike','B'):'')+
+    (ride===1&&cam!==4?action('cockpit',cam===5?'Камера за машиной':'Вид из салона','focus'):'')+
     action('activities','Задания','flag',state.visited.length+' / 5')+action('garage','Гараж и графика','car')+help+
     (!active()&&!state.race?action('fly',cam===4?'Вернуться из полёта':'Свободный полёт','flight','J')+action('orbit','Облёт города','orbit','O'):'')+
     action('aerial',cam===3?'Камера за спиной':'Панорама города','hill')+action('photo','Сохранить открытку','camera','K')+
@@ -262,6 +263,7 @@ function panel(id){
      action('confirmshift','Завершить смену','check','','cta go')+action('equipment','Назад','bike');break;
   case 'controls':
    title='Управление';content=section('Город','<p>WASD или стрелки — движение. Тяни мышью или пальцем по городу, чтобы оглянуться. Колесо меняет расстояние до камеры.</p><p>F — сесть или выйти. B — велосипед. Shift — бежать или быстрее крутить педали. Пробел — прыжок или тормоз.</p>')+
+    section('За рулём','<p>Нажми C три раза от обычного вида или выбери «Вид из салона» в меню. Потяни мышью или пальцем в сторону, чтобы посмотреть в боковое окно. Ещё одно нажатие C вернёт камеру за машину.</p>')+
     section('На площади','<p>E — покормить голубей, поговорить с прохожим или покрутить молитвенный барабан. Подойди поближе, чтобы увидеть подсказку. С настила у Колонского пруда нажми E, чтобы позвать уток.</p>')+
     section('Поиск','<p>Нажми / и введи название кафе, улицу или номер дома. Стрелками выбери результат и нажми Enter. Отсюда можно проложить маршрут или посмотреть на место сверху.</p>')+
     section('Полёт','<p>J — взлететь или вернуться, O — плавный облёт, E — приземлиться пешком. WASD — полёт, мышь — поворот. Пробел поднимает, Q опускает, Shift ускоряет.</p>')+
@@ -419,7 +421,7 @@ function run(a){
    case 'emptyQuery':resetSearch();$('query').focus();break;
    case 'travel':if(state.selected>=0)go((state.wards?'district ':'travel ')+state.selected);break;
    case 'navigate':if(state.selected>=0)go((state.cafes?'venue ':state.wards?'ward ':'place ')+state.selected);else if(point)go('point '+point.x+' '+point.z+(point.name?' '+point.name:''));break;
-   case 'free':case 'race':case 'tour':case 'recover':case 'aerial':case 'bike':go(a);break;
+   case 'free':case 'race':case 'tour':case 'recover':case 'aerial':case 'cockpit':case 'bike':go(a);break;
    case 'camera':case 'horn':case 'day':case 'lights':cmd(a);if(modal==='garage')panel('garage');break;
    case 'sound':profile.sound=!profile.sound;if(!profile.sound)fx.silence();save();if(modal==='garage')panel('garage');break;
    case 'venues':{

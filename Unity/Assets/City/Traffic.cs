@@ -7,9 +7,17 @@ namespace Elista
 {
     internal sealed class Traffic
     {
+        static readonly int Roll=Shader.PropertyToID("_Roll");
+        static readonly float[] radiusByCar={.298f,.308f,.384f,.354f,.302f,.307f};
         sealed class Agent
         {
             public Model model;
+            public MeshRenderer coach;
+            public MeshFilter chassis;
+            public Part parked,proxy;
+            public MaterialPropertyBlock motion;
+            public float wheel,invRadius;
+            public bool distant;
             public bool motor,cycle,active,crossing,bus;
             public Road road;
             public Vector2 point,dir,entry,exit;
@@ -38,10 +46,20 @@ namespace Elista
                 bool bus=motor&&(k==4||k==14);
                 // One delivery rider in the active neighbourhood, including the low quality tier.
                 bool cycle=!motor&&k==9;
-                string name=motor?"traffic"+(bus?2:k%5==2?5:k%5==4?4:k%5):cycle?"rider":"ped"+(k%6+1);
+                string name=motor?"traffic"+(bus?2:k%5==2?5:k%5==4?4:k%5):cycle?"rider":"ped"+(k%12+1);
                 var a=agents[j]=new Agent{motor=motor,cycle=cycle,bus=bus,model=art.Create(name,motor?cars:people),
                     crossing=!motor&&!cycle&&(k==0||k==3||k==6||k==11||k==15),cruise=motor?rng.Range(8.7f,13.4f):cycle?rng.Range(3.21f,5.75f):rng.Range(1.11f,1.63f)};
                 if(cycle)a.model.root.localScale=Vector3.one*.968f;
+                if(motor){
+                    var item=a.model.root.GetChild(0);
+                    a.coach=item.GetComponent<MeshRenderer>();
+                    a.chassis=item.GetComponent<MeshFilter>();
+                    int variant=name[name.Length-1]-'0';
+                    a.parked=art.parts[name][0];
+                    a.proxy=art.parts["distant"+variant][0];
+                    a.invRadius=1/radiusByCar[variant];
+                    a.motion=new MaterialPropertyBlock();
+                }
                 var shade=new Batch(art.Mat("ao"));
                 shade.Shadow(Vector2.zero,.012f,a.Width*1.67f,a.Radius*1.48f,Vector2.right,motor?.76f:.54f,12);
                 shade.Spawn(a.model.root,"Тень");
@@ -193,6 +211,26 @@ namespace Elista
             }
             a.point=Vector2.MoveTowards(a.point,p,Max(.5f,a.speed*1.28f)*dt);
         }
+        // One mesh per car. Only the vertices tagged with a hub position
+        // rotate. Parked instances use the default identity rotation.
+        static void RollWheels(Agent a,int quality,float dt,float d2,float before)
+        {
+            float change=quality==0?38:quality==1?66:92;
+            if(!a.distant)change+=7;
+            bool far=d2>change*change;
+            if(far!=a.distant){
+                var p=far?a.proxy:a.parked;
+                a.chassis.sharedMesh=p.mesh;
+                a.coach.sharedMaterial=p.material;
+                a.distant=far;
+                if(far)a.coach.SetPropertyBlock(null);
+            }
+            if(far)return;
+            a.wheel=Repeat(a.wheel+dt*a.speed*a.invRadius,2*PI);
+            float brake=a.speed<before-.02f||a.speed<.56f?1:0;
+            a.motion.SetVector(Roll,new Vector4(Sin(a.wheel),Cos(a.wheel)-1,brake,0));
+            a.coach.SetPropertyBlock(a.motion);
+        }
         public void Shadows(LongShadows cast)
         {
             foreach(var a in agents)if(a.active&&!a.motor)cast.Add(a.model);
@@ -210,7 +248,9 @@ namespace Elista
                     if((a.retry-=dt)>0)continue;
                     Reset(a,player,elapsed<.5f);if(!a.active)continue;
                 }
+                float before=a.speed;
                 Advance(a,dt,player,radius,parked,inCar);
+                if(a.motor)RollWheels(a,level,dt,(a.point-player).sqrMagnitude,before);
                 a.yaw+=Diff(a.yaw,Angle(a.dir))*Ease(a.motor?6.7f:9,dt);
                 a.model.Move(city.Pos(a.point,-.012f),a.motor||a.cycle?city.Ground(a.point,a.yaw):Turn(a.yaw));
                 if(!a.motor){

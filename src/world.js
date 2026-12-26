@@ -150,7 +150,7 @@ function chunk(i,j,detail){
  let result=b.finish(detail);if(detail)registerProps(result,b.obstacles);return result
 }
 
-function centerSquare(){
+function centerSquare(garden=null){
  let b=new Batch(true),rng=random(99),A=.224,C=Math.cos(A),S=Math.sin(A);
  const proj=(x,z)=>[x*C+z*S,z*C-x*S];
  function bench(x,z,yaw){
@@ -168,6 +168,7 @@ function centerSquare(){
   b.shadow(x,z,1.44,.96,.29);b.base=0
  }
  function flowers(x,z,r){
+  if(garden)return garden.bed(b,x,z,r);
   b.base=height(x,z);
   b.pole(x,z,r,r,.25,-.08,0xe7d5b9,18);
   b.pole(x,z,r-.14,r-.14,.13,.06,0x625e28,18);
@@ -198,7 +199,8 @@ function centerSquare(){
    tree(b,x,z,7+rng()*3,rng,true,j>12&&j<45);
    if(j<55){
     let [a,d]=proj(u,j+4.3);lamp(b,a,d,1,0,false);
-    for(let i=0;i<5;i++)ball(b,a+C*1.5+(i-2)*S*1.7,.64,d-S*1.5+(i-2)*C*1.7,1.14,.93,1.1,0x5d902e,rng)
+    if(garden)garden.row(b,a+C*1.5,d-S*1.5);
+    else for(let i=0;i<5;i++)ball(b,a+C*1.5+(i-2)*S*1.7,.64,d-S*1.5+(i-2)*C*1.7,1.14,.93,1.1,0x5d902e,rng)
    }
   }
  }

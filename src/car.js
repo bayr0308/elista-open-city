@@ -165,7 +165,7 @@ const endMap = (s,dir) => (u,y,d=0) => {
   return [s*f*(q*sideWidth(t,y)+k*d),y,shapeZ(t,y,q)+dir*d*(1-k)];
 };
 
-function coachwork({paint,trim,metal}) {
+function coachwork({paint,trim,metal}, open=false) {
   const rim=.342, axleY=.297;
   let columns = [-L,-2.14,-2.09,-2.02,-1.96,-1.86,-1.78,-1.72];
   for(let t of axles) {
@@ -264,7 +264,19 @@ function coachwork({paint,trim,metal}) {
   box(trim,0x191c20,0,.222,-.084,1.27,.116,3.783);
   box(trim,0x212329,0,.276,1.866,1.27,.056,.32);
   const topRows=[-L,-2.14,-2.09,-2.02,-1.98,-1.89,-1.8,-1.715,-1.625,-1.424,-1.13,-1.06,-.982,-.84,-.63,-.43,-.22,.05,.33,.51,.69,.79,1,1.22,1.42,1.562,1.60,1.68,1.78,1.90,1.984,2.045,2.10,2.145,L];
-  patch(paint,WHITE,24,topRows.length-1,(u,v,i,j)=>deck(topRows[j],2*u-1));
+  if(open){
+    // Leave the passenger cell hollow. The scuttle and parcel shelf
+    // terminate just inside the two windscreens.
+    for(const rows of [topRows.filter(z=>z<=-.982),topRows.filter(z=>z>=1.60)])
+      patch(paint,WHITE,24,rows.length-1,(u,v,i,j)=>deck(rows[j],2*u-1));
+    for(const s of signs){
+      patch(trim,0x292a30,18,1,(u,v)=>deck(mix(-.982,1.623,u),s*(1-v*.174),-.002));
+      patch(trim,0x292730,18,1,(u,v)=>{
+        const t=mix(-.982,1.623,u);
+        return [s*(sideWidth(t,waist(t))*.829),mix(.29,waist(t)+.016,v),t];
+      });
+    }
+  }else patch(paint,WHITE,24,topRows.length-1,(u,v,i,j)=>deck(topRows[j],2*u-1));
   for (const dir of signs) {
     const end=endMap(1,dir), t=dir*L;
     patch(paint,WHITE,40,9,(u,v,i,j)=>end(2*u-1,sliceY(t,j)));
@@ -281,7 +293,7 @@ function coachwork({paint,trim,metal}) {
   oval(trim,0x0d1019,(u,v,d)=>[u,v,d],-.575,.197,.035,.035,2.108,0,14);
 }
 
-function cabin({paint,trim,glass,metal,stops}) {
+function cabin({paint,trim,glass,metal,stops},open=false) {
   const edge=(u,v)=>{
     const a=sin(PI*v), b=sin(PI*u);
     const t=mix(mix(-.982,-.180,v)-.059*a,mix(1.621,.815,v)+.044*a,u);
@@ -300,7 +312,7 @@ function cabin({paint,trim,glass,metal,stops}) {
       const [x,y,t]=edge(u,v);
       return [s*(x+d),y,t];
     };
-    patch(paint,WHITE,16,10,(u,v)=>side(u,v));
+    if(!open)patch(paint,WHITE,16,10,(u,v)=>side(u,v));
     // The top of the B-pillar leans toward the rear.
     const pillar=v=>.444-.076*v;
     const perimeter=(u,v,d=0)=>{
@@ -309,14 +321,32 @@ function cabin({paint,trim,glass,metal,stops}) {
       const end=.896-.039*corner-.008*v;
       return side(mix(start,end,u),.025+.909*v,d);
     };
-    patch(trim,0x101419,14,9,(u,v)=>perimeter(u,v,.009));
+    if(!open)patch(trim,0x101419,14,9,(u,v)=>perimeter(u,v,.009));
     const pane = (front,u,v,d)=>{
       const k=max(0,(v-.865)/.135)**2;
       const left = front ? .046+.048*k+.010*v : pillar(v)+.028;
       const right = front ? pillar(v)-.018 : .876-.046*k-.009*v;
       return side(mix(left,right,u),.077+.819*v,d);
     };
-    for(let front of [true,false]) {
+    if(open){
+      const blend=(a,b,q)=>a.map((x,i)=>mix(x,b[i],q));
+      // Both sashes share the exact outer contours of the glass.
+      for(const front of [true,false]){
+        const left=front?0:1;
+        const end=(u,v)=>side(front?mix(0,pillar(v),u):mix(pillar(v),1,u),v,0);
+        const frame=(u,v)=>blend(pane(front,u,v,.012),end(u,v),.29);
+        for(let l of [0,1]){
+          const edges=(u,v,q)=>q===0?pane(front,u,v,.016):q===1?frame(u,v):end(u,v);
+          for(let q=0;q<2;q++){
+            const mat=q===0||l!==left?trim:paint;
+            const c=mat===paint?WHITE:0x15191f;
+            patch(mat,c,13,1,(t,k)=>edges(l,t,q+k));
+            patch(q?paint:trim,q?WHITE:0x10151c,16,1,(t,k)=>edges(t,l,q+k));
+          }
+        }
+        patch(glass,front?0x79a0b2:0x406078,16,13,(u,v)=>pane(front,u,v,.016));
+      }
+    }else for(let front of [true,false]) {
       patch(glass,0x0d1b25,9,7,(u,v)=>pane(front,u,v,.017));
     }
     // Quarter glass, mirror triangle, roof channel and belt trim.
@@ -336,9 +366,29 @@ function cabin({paint,trim,glass,metal,stops}) {
       const off=mix(rear?.091:.105,rear?.058:.053,v);
       return [u*x,y+mix(crown(t)+.008,.042,v)*q+.014*bow*q+d*.74,t+s*(q*(off+.021*bow)+d*.74)];
     };
-    rect(paint,WHITE,shield,-1,0,1,1,0,16,10);
-    rect(trim,0x101319,shield,-.962,.011,.962,.952,.007,18,10);
-    rect(glass,0x122431,shield,-.921,.066,.921,.915,.013,18,10);
+    if(open){
+      for(const side of signs){
+        // Interior pillar lining joins the windscreen gasket to the door
+        // frame. Keep the two baked exterior seals visible at the edges.
+        patch(trim,0x41444b,5,14,(u,v)=>{
+          const a=shield(side*.915,v,-.014),b=edge(rear?.962:.039,v);
+          return [mix(a[0],side*(b[0]-.015),u)-side*.021*sin(PI*u),
+            mix(a[1]-.006,b[1]-.014,u),mix(a[2],b[2],u)-s*.008];
+        });
+        rect(paint,WHITE,shield,side*.954,0,side,1,.003,2,12);
+        rect(trim,0x192129,shield,side*.920,.013,side*.958,.966,.007,2,12);
+      }
+      if(!rear)rect(trim,0x202530,shield,-.986,-.113,.986,.052,-.015,23,3);
+      for(const [a,b] of [[-.006,.03],[.956,1.]])
+        rect(paint,WHITE,shield,-1,a,1,b,.001,26,1);
+      for(const [a,b] of [[.016,.071],[.91,.96]])
+        rect(trim,0x11151e,shield,-.962,a,.962,b,.005,26,1);
+      rect(glass,rear?0x3a5369:0x99b9c9,shield,-.924,.063,.924,.918,.009,26,12);
+    }else{
+      rect(paint,WHITE,shield,-1,0,1,1,0,16,10);
+      rect(trim,0x101319,shield,-.962,.011,.962,.952,.007,18,10);
+      rect(glass,0x122431,shield,-.921,.066,.921,.915,.013,18,10);
+    }
     if(rear) {
       // Rear screen heating traces and parcel-shelf brake repeater.
       for(let i=0;i<8;i++) {
@@ -347,7 +397,7 @@ function cabin({paint,trim,glass,metal,stops}) {
       }
       rect(trim,RUBBER,shield,-.218,.031,.218,.120,.016,6);
       rect(stops,0x71000c,shield,-.175,.041,.175,.094,.018,6);
-    } else {
+    } else if(!open) {
       wire(trim,0x12161a,shield,[-.54,.023,-.396,.078,.152,.117],.007,.019);
       wire(trim,0x0e1114,shield,[-.133,.101,.161,.112,.505,.111],.010,.020);
       wire(trim,0x12161a,shield,[.086,.027,.325,.094,.575,.114],.007,.019);
@@ -641,7 +691,7 @@ function lamps() {
   return {mesh,update};
 }
 
-export function makeCar(color=0xf5f2e9) {
+export function makeCar(color=0xf5f2e9, open=false) {
   const car = new T.Group();
   car.name='Приора · А008КМ 08';
   const b={
@@ -654,8 +704,8 @@ export function makeCar(color=0xf5f2e9) {
     head:pack(finish(null,0x7d7e81,60)),
     number:pack(finish(null,0x0b0b0b,10))
   };
-  coachwork(b);
-  cabin(b);
+  coachwork(b,open);
+  cabin(b,open);
   rearDetails(b);
   frontDetails(b);
   for(const [key,p] of Object.entries(b)) car.add(solid(p,key,key==='paint'||key==='trim'));

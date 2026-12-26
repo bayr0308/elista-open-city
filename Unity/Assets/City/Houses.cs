@@ -66,7 +66,7 @@ namespace Elista
             var rnd=new Rand(id*54+127);
             bool newer=o.year>2001||o.year==0&&levels>=8&&rnd.Next()>.32f;
             bool panel=flatBlock&&!newer&&(levels>=6||rnd.Next()<.4f);
-            int style=garage?0:o.type==5?4:o.type==4?5:home?7+rnd.Pick(2):panel?1:newer?14:flatBlock?2+rnd.Pick(2):4;
+            int style=garage?0:o.type==5||o.type==4?4:home?7+rnd.Pick(2):panel?1:newer?14:flatBlock?2+rnd.Pick(2):4;
             int trim=cladding[rnd.Pick(cladding.Length)],roof=home?roofs[rnd.Pick(roofs.Length)]:newer?0x505454:0x88847e;
             Color32 accent=RGB(balconies[rnd.Pick(balconies.Length)]),cream=RGB(plaster[rnd.Pick(plaster.Length)]);
             Color32 tint=RGB(rnd.Next()<.75f?0xf9f7f2:0xe8dece);
@@ -100,19 +100,42 @@ namespace Elista
                 bool shop=o.door<0&&j==front&&(o.shop||o.type==4);
                 bool hasDoor=o.door>=0;
                 int first=rnd.Pick(16);
-                flat.Face(center,groundY,axis,len,baseY-groundY,RGB(0x877b72));
+                bool porch=!hasDoor&&j==front&&len>4&&!shop&&!garage;
+                float bay=len/count;
+                int opening=porch?(count-1)/2:-1;
+                Vector2 doorstep=center+axis*((opening+.5f)*bay-.5f*len);
+                Color32 wallTone=style==2?RGB(0xd39671):style==8?RGB(0xd79c7a):style==14?RGB(0xf1dfbf):style==3?RGB(0xeee6d4):cream;
+                if(close&&len>=2.1f){
+                    float plinth=baseY-groundY;
+                    int spans=Max(1,RoundToInt(len/3.18f));
+                    float stride=len/spans;
+                    for(int t=0;t<spans;t++)walls.Face(a+axis*((t+.5f)*stride),groundY,axis,stride,plinth,RGB(0xc9c2b9),Fitting(1));
+                }
+                else flat.Face(center,groundY,axis,len,baseY-groundY,RGB(0x877b72));
                 if(blank||garage)flat.Face(center,baseY,axis,len,top-baseY,cream);
                 else for(int f=0;f<levels;f++){
                     float y=baseY+storey*f;
-                    walls.Face(center,y,axis,len,storey+.001f,tint,Windows((first+3*f)%16,f==0&&shop?5:style,count));
+                    int col=(first+3*f)%16;
+                    if(opening>=0&&(f==0||flatBlock)){
+                        // Reserve the entire bay. A painted window behind a
+                        // real door would show through either side of it.
+                        if(opening>0)walls.Face(a+axis*(bay*opening*.5f),y,axis,bay*opening,storey,tint,Windows(col,style,opening));
+                        int right=count-opening-1;
+                        if(right>0)walls.Face(b-axis*(bay*right*.5f),y,axis,bay*right,storey,tint,Windows(col+opening+1,style,right));
+                        if(style==2||style==3||home||newer)
+                            walls.Face(doorstep,y,axis,bay+.004f,storey+.001f,wallTone,Windows(col,9));
+                        else flat.Face(doorstep,y,axis,bay+.004f,storey+.001f,wallTone);
+                    }
+                    else walls.Face(center,y,axis,len,storey+.001f,tint,Windows(col,f==0&&shop?5:style,count));
                 }
                 if(!close)continue;
                 if(len>.81f)BaseShadow(a,b,n);
+                if(len>2.1f&&!garage)Apron(center,axis,len,baseY,top,home,j==front);
                 if(len>=3.9f&&!blank&&!garage){
-                    WindowTrim(o,center,axis,len,baseY,storey,levels,count,style,first,shop,j==front);
+                    WindowTrim(o,center,axis,len,baseY,storey,levels,count,style,first,shop,j==front,opening);
                     if(shop)ShopWindows(center,axis,baseY,len,storey,id);
                 }
-                if(len>5.5f)flat.Box(center,top+.074f,len+.24f,.18f,.31f,axis,RGB(0x817c76));
+                if(!home&&len>5.5f)flat.Box(center,top+.074f,len+.24f,.18f,.31f,axis,RGB(0x817c76));
                 if(len>10&&levels>2){
                     Vector2 pipe=a+axis*.46f+n*.094f;
                     flat.Tube(pipe.At(baseY),pipe.At(top+.11f),.075f,.075f,RGB(0x8e928e),5);
@@ -123,6 +146,7 @@ namespace Elista
                         Vector2 c=center+n*.085f;
                         walls.Face(c,city.Y(c)-.11f,axis,garage?Min(len-.13f,3.8f):1.624f,2.52f,RGB(0x97aaa7),Windows(0,garage?15:10));
                         if(shop){
+                            if(len>5.7f)Address(o,c+axis*(len*.5f-.71f)+n*.257f,axis,baseY+2.03f);
                             Footpath(center,n,Min(7.1f,len-.33f),false);
                             Pave(center+n*1.72f,axis,len+.72f,3.951f,-.065f,0xf6e2cd,.215f);
                             float span=Min(6.7f,len-.375f);
@@ -132,43 +156,41 @@ namespace Elista
                             else brands.Face(center+n*.58f,baseY+2.422f,axis,span,.758f,RGB(0xffffff),Banner(11+rnd.Pick(5)));
                         }
                     }else{
-                        float y=city.Y(center);
-                        if(flatBlock||!home)Footpath(center,n,2.67f,false);
-                        flat.Face(center+n*.045f,y,axis,1.31f,2.27f,RGB(home?0x624131:0x374940));
-                        flat.Box(center+n*.494f,y+2.45f,2.1f,.141f,1.37f,axis,RGB(0x747372),true);
-                        flat.Box(center+n*.53f,y+.066f,1.92f,.27f,.87f,axis,RGB(0xa19788));
+                        if(flatBlock||!home)Footpath(doorstep,n,3.192f,false);
+                        else if(level>0)Footpath(doorstep,n,1.956f,false);
+                        else Pave(doorstep+n*1.67f,n,3.391f,1.963f,-.062f,0xe8dfce,.211f);
+                        Porch(o,doorstep,axis,len,baseY,storey,home,wallTone);
+                        if(flatBlock&&levels>1)Stairwell(o,doorstep,axis,bay,baseY,storey,levels,newer,first);
                     }
                 }
                 if(flatBlock&&levels>2&&len>=12&&count>=4){
-                    float bay=len/count;
+                    var mix=new Rand(unchecked(id*227+197*j));
                     for(int h=1;h<count-1;h+=4){
+                        if(h==opening)continue;
                         var c=center+axis*((h+.5f)*bay-len*.5f);
-                        float w=Min(bay*.91f,3.1f),deep=newer?1f:.79f;
+                        float w=Min(bay*.932f,3.172f);
                         if(hasDoor&&(city.stops[o.door].wall-c).sqrMagnitude<15)continue;
+                        var common=RGB(boxFrames[mix.Pick(boxFrames.Length)]);
                         for(int f=1;f<levels;f++){
-                            var y=baseY+storey*f;
-                            var surface=c+n*(deep*.5f);
-                            var panelColor=rnd.Next()<.37f?accent:RGB(trim);
-                            flat.Box(surface,y+.041f,w+.15f,.145f,deep+.08f,axis,RGB(0xa19c92),true);
-                            flat.Box(surface,y+.534f,w,1.033f,deep,axis,panelColor);
-                            walls.Face(c+n*(deep+.025f),y+.14f,axis,w-.04f,.93f,panelColor,Windows(h,15,2));
-                            if(newer||rnd.Next()<.6f){
-                                walls.Face(c+n*(deep+.022f),y+1.092f,axis,w,storey-1.11f,RGB(0xfaf8f5),Windows(f,10));
-                                for(int l=-1;l<=1;l+=2)walls.Face(surface+axis*(w*.501f*l),y+1.086f,-n*l,deep,storey-1.106f,RGB(0xe4ebf3),Windows(4,10));
-                                if(f==levels-1)flat.Box(surface,y+storey,w+.13f,.147f,deep+.14f,axis,RGB(0x777979),true);
-                            }
+                            bool glass=newer||mix.Next()<.593f;
+                            bool rail=!glass&&mix.Next()<.66f;
+                            var panelColor=mix.Next()<.33f?accent:RGB(trim);
+                            var frame=glass&&mix.Next()<.72f?RGB(0xeeeae0):common;
+                            Loggia(c,axis,baseY+storey*f,storey,w,newer,panelColor,frame,glass,rail,
+                                f==levels-1,(level>0&&f<(level>1?7:4)),ref mix);
                         }
                     }
-                    if(len>15){
-                        var ac=a+axis*(len*.389f)+n*.242f;
-                        float y=baseY+storey*(1+rnd.Pick(levels-1))+.91f;
-                        flat.Box(ac,y,.951f,.551f,.471f,axis,RGB(0xe1dccf),true);
-                        flat.Face(ac+n*.245f,y-.19f,axis,.51f,.397f,RGB(0x686e69));
+                    if(level>0)for(int h=0;h<count;h+=3){
+                        if(h==opening||h%4==1||mix.Next()<.43f)continue;
+                        var pos=a+axis*(bay*(h+.895f));
+                        float unitY=baseY+storey*(1+mix.Pick(Min(5,levels-1)))+.426f;
+                        Condenser(pos,axis,unitY,level>1);
                     }
                 }
             }
             var alignment=front<0?Vector2.right:(p[front]-p[(front+p.Length-1)%p.Length]).normalized;
-            if(home&&p.Length<=8&&o.Contains(o.mid)){
+            bool pitched=home&&PitchedRoof(o,top,roof,close,cream);
+            if(!pitched&&home&&p.Length<=8&&o.Contains(o.mid)){
                 Vector2 ridge=o.mid;
                 var peak=ridge.At(top+Clamp(Sqrt(Abs(o.area))*.176f,1.06f,2.71f));
                 for(int j=0,k=p.Length-1;j<p.Length;k=j++){
@@ -178,7 +200,7 @@ namespace Elista
                     Roof(peak,a,b,n.y<0?-n:n,roof,(p[j]-p[k]).normalized,true,close);
                 }
                 if(close)flat.Box(ridge+Vector2.right,peak.y-.119f,.72f,1.313f,.68f,Vector2.right,RGB(0x9b7664));
-            }else{
+            }else if(!pitched){
                 var indices=o.indices;
                 for(int j=0;j<indices.Length;j+=3)
                     Roof(p[indices[j]].At(top),p[indices[j+1]].At(top),p[indices[j+2]].At(top),Vector3.up,roof,alignment,false,close);
@@ -216,8 +238,8 @@ namespace Elista
                         tile.blocks.Add(new Obstacle(table,.44f,ax,.88f,true));
                     }
                 }
-                float u=s.index%8/8f,v=1-(s.index/8+1)*48f/1024;
-                plates.Face(at+s.normal*.411f+ax*(shop?3.94f:1.923f),y+1.97f,ax,1.013f,.395f,RGB(0xffffff),new Vector4(u,v,u+.125f,v+48f/1024));
+                float u=s.index%8/8f,v=1-(s.index/8+1)*48f/2048;
+                plates.Face(at+s.normal*.411f+ax*(shop?3.94f:1.923f),y+1.97f,ax,1.013f,.395f,RGB(0xffffff),new Vector4(u,v,u+.125f,v+48f/2048));
             }
         }
     }

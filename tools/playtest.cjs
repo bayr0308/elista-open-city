@@ -56,6 +56,14 @@ async function test(){
   assert.equal(facts.frame[5],1);assert.equal(facts.venues.coords.length,18);
   await p.keyboard.press('f');await p.waitForFunction(()=>seen.frame[5]===0);
   await p.keyboard.press('f');await p.waitForFunction(()=>seen.frame[5]===1);
+  // A seated view is part of the C cycle and remains independent from
+  // overhead and flight. Exiting the car always clears the seated state.
+  for(const cam of [1,2,5,0,1,2,5]){
+   await p.keyboard.press('c');
+   await p.waitForFunction(i=>seen.frame[21]===i,cam);
+  }
+  await p.keyboard.press('f');await p.waitForFunction(()=>seen.frame[5]===0&&seen.frame[21]===0);
+  await p.keyboard.press('f');await p.waitForFunction(()=>seen.frame[5]===1&&seen.frame[21]===0);
   // Check that entering and leaving flight is reversible and that the
   // free camera responds to manual input without displacing the driver.
   await p.keyboard.press('o');

@@ -18,6 +18,94 @@ namespace Elista
             Vertex(a);Vertex(b);Vertex(c);
             cover.faces.Add(k);cover.faces.Add(k+1);cover.faces.Add(k+2);
         }
+        // Use the longest surveyed edge for the roof span. Rectangular
+        // houses get a gable or hip with a physical ridge. Courtyards,
+        // annexes and skewed lots keep the measured footprint instead.
+        bool PitchedRoof(Outline o,float y,int tint,bool near,Color32 plaster)
+        {
+            Vector2 axis=Vector2.right;
+            float best=0;
+            var poly=o.points;
+            for(int j=0,k=poly.Length-1;j<poly.Length;k=j++){
+                var d=poly[j]-poly[k];
+                if(d.sqrMagnitude<=best)continue;
+                best=d.sqrMagnitude;axis=d.normalized;
+            }
+            if(best<7.84f)return false;
+            var side=axis.Right();
+            Vector2 lo=Vector2.one*1e8f,hi=-lo;
+            foreach(var p in poly){
+                var d=p-o.mid;
+                var u=new Vector2(Vector2.Dot(d,axis),Vector2.Dot(d,side));
+                lo=Vector2.Min(lo,u);hi=Vector2.Max(hi,u);
+            }
+            var extent=hi-lo;
+            if(Abs(o.area)<extent.x*extent.y*.914f||Min(extent.x,extent.y)<2.88f)return false;
+            var c=o.mid+axis*((lo.x+hi.x)*.5f)+side*((lo.y+hi.y)*.5f);
+            if(extent.x<extent.y){axis=side;side=axis.Right();extent=new Vector2(extent.y,extent.x);}
+            float half=extent.x*.5f+.31f,b=extent.y*.5f+.331f;
+            float rise=Clamp(b*(.413f+(o.id&3)*.039f),1.061f,3.239f);
+            bool gable=(o.id&3)==1||(o.id&3)==3;
+            float end=gable?half:Max(.381f,half-b*.836f);
+            var ridgeA=(c-axis*end).At(y+rise);
+            var ridgeB=(c+axis*end).At(y+rise);
+            void Pitch(Vector3 a,Vector3 b,Vector3 d,Vector2 grain)
+            {
+                var n=Vector3.Cross(b-a,d-a).normalized;
+                Roof(a,b,d,n.y<0?-n:n,tint,grain,true,near);
+            }
+            var zinc=RGB(0x766f64);var pale=RGB(0xe4ddca);
+            for(int s=-1;s<=1;s+=2){
+                var edge=c+side*(s*b);
+                var a=(edge-axis*half).At(y);var d=(edge+axis*half).At(y);
+                Pitch(a,d,ridgeB,axis);
+                Pitch(a,ridgeB,ridgeA,axis);
+                Vector2 endWall=c+axis*(s*(half-.297f));
+                var ridge=s<0?ridgeA:ridgeB;
+                if(gable){
+                    var e=endWall.At(y+rise-.02f);
+                    var normal=(axis*s).At(0);
+                    flat.Tri((endWall-side*b).At(y),(endWall+side*b).At(y),e,normal,plaster);
+                    if(near){
+                        var eave=c+axis*(half*s);
+                        for(int t=-1;t<=1;t+=2)
+                            flat.Tube((eave+side*(b*t)).At(y+.013f),ridge,.071f,.073f,pale,5);
+                        var ax=-side*s;
+                        if(rise>1.46f){
+                            flat.Box(endWall+axis*(.033f*s),y+rise*.416f,.918f,.787f,.125f,ax,pale);
+                            walls.Face(endWall+axis*(.112f*s),y+rise*.416f-.333f,ax,.817f,.687f,zinc,Fitting(7));
+                        }
+                    }
+                }else {
+                    var q=c+axis*(half*s);
+                    Pitch((q-side*b).At(y),(q+side*b).At(y),ridge,side);
+                    if(near)for(int t=-1;t<=1;t+=2)flat.Tube((q+side*(b*t)).At(y+.026f),ridge,.043f,.043f,RGB(tint),5);
+                }
+                if(!near)continue;
+                flat.Box(edge,y-.012f,2*half,.173f,.17f,axis,pale,true);
+                flat.Tube(a,d,.092f,.092f,zinc,6);
+                if(level>0){
+                    var pipe=c+axis*((half-.617f)*s)+side*((b-.235f)*s);
+                    var q=pipe+side*(s*.244f);
+                    flat.Tube(q.At(y),pipe.At(y-.319f),.069f,.069f,zinc,5);
+                    float ground=city.Y(pipe)+.21f;
+                    flat.Tube(pipe.At(y-.319f),pipe.At(ground),.068f,.068f,zinc,6);
+                    flat.Tube(pipe.At(ground),q.At(ground-.121f),.068f,.077f,zinc,5);
+                }
+            }
+            if(near){
+                flat.Box(c,y-.041f,half*2,.128f,b*2,axis,RGB(0x948777),true);
+                flat.Tube(ridgeA,ridgeB,.098f,.098f,RGB(tint),6);
+                if(best>31){
+                    var flue=c+axis*(end*.451f)+side*(b*.272f);
+                    float high=y+rise+.508f;
+                    flat.Box(flue,high-.926f,.674f,1.951f,.589f,axis,RGB(0x9b6552),true);
+                    flat.Box(flue,high+.058f,.777f,.108f,.691f,axis,pale,true);
+                    flat.Box(flue,high+.137f,.536f,.098f,.407f,axis,zinc);
+                }
+            }
+            return true;
+        }
         // Dimensions and orientation follow the longest visible side.
         // Set the stacks back from the parapet and reject concave gaps.
         void Ventilation(Outline o,Vector2 axis,float top,int levels)

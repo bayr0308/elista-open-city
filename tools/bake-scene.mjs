@@ -1,10 +1,12 @@
 // Bake static skins, textures and local skeletal poses once, in metres.
 // Unity coordinates are east / up / north. GIS coordinates are east / south.
 import * as T from 'three';
-import {makeCar} from '../src/car.js';
+import {pri,localTraffic} from './garage.mjs';
 import {makeRunner} from '../src/runner.js';
+import {resident} from './residents.mjs';
+import {lawn} from './planting.mjs';
 import {makeCourier,makeCyclist} from '../src/courier.js';
-import {makeSquare} from '../src/square.js';
+import {makeSquare,illuminated} from '../src/square.js';
 import {makeLandmark,templePortal} from '../src/landmarks.js';
 import {centerSquare} from '../src/world.js';
 import {templeFence} from '../src/street.js';
@@ -60,16 +62,15 @@ function makeProps(){
  texture('sky',sky.uniforms.clouds.value);
  for(let [key,m] of Object.entries(mats))texture(key,m.map);
  texture('night',litWindows);
- const car=makeCar(0xffffff);
- car.children.forEach((m,k)=>{if(k>=8&&k<12)m.name='wheel'+(k-8)});
- car.children.slice(12).forEach(o=>car.remove(o));
- register('car',car);
- register('walk',makeRunner(0),true);
- register('bag',makeCourier(0),true);
- register('bike',makeCyclist(0),true);
- for(let n=1;n<7;n++)register('ped'+n,makeRunner(n),true);
- register('post',makeCourier(3),true);
- register('rider',makeCyclist(2),true);
+ texture('civicNight',illuminated().map);
+ register('car',pri());
+ for(const [id,body] of localTraffic().entries())register('traffic'+id,body);
+ register('walk',makeRunner(0,null,resident),true);
+ register('bag',makeCourier(0,resident),true);
+ register('bike',makeCyclist(0,resident),true);
+ for(let n=1;n<=12;n++)register('ped'+n,makeRunner(n,null,resident),true);
+ register('post',makeCourier(3,resident),true);
+ register('rider',makeCyclist(2,resident),true);
  const grove=makeGrove();
  for(let [index,obj] of grove.group.children.entries()){
   texture('leaves',obj.material.map); register('tree'+index,obj)
@@ -78,7 +79,7 @@ function makeProps(){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(v.flat(),3));
    g.setAttribute('color',new T.Float32BufferAttribute(c.flatMap(x=>new T.Color(x).toArray()),3));g.setIndex(i);g.computeVertexNormals();
-   register(key,new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true})))
+   register(key.replace(/^traffic/,'distant'),new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true})))
  }
  for(let p of places)monument(p.id,makeLandmark(p.id),p.x,p.z,p.yaw,p.id!=='pagoda');
  for(let s of makeSquare())monument('center'+s.id,s.model,s.x,s.z,s.yaw,false);
@@ -88,19 +89,23 @@ function makeProps(){
  entrance.strip('tile',1117.32,-99.2,Math.sin(yaw),Math.cos(yaw),14.9,68.3,-.05,0xfdf4e0,5.75);
  entrance.strip('tile',1110.1,-130.7,Math.sin(yaw),Math.cos(yaw),11.66,47.1,-.052,0xf4dcc4,5.75);
  monument('fence',entrance.finish(),0,0,0,false);
- const center=centerSquare();
+ mats.hedges=new T.MeshLambertMaterial({map:grove.group.children[0].material.map,vertexColors:true,side:T.DoubleSide});
+ const center=centerSquare(lawn());
  fixedTrees.push(...center.userData.trees);
  monument('plaza',center,0,0,0,false);
 }
 function surface(obj,asset){
  const n=obj.name, m=obj.material;
  for(let [key,a] of Object.entries(mats))if(m===a)return key;
+ if(obj.isSkinnedMesh)return 'tailored';
  if(asset==='car')return n.startsWith('wheel')?'wheel':n;
  if(asset.startsWith('tree'))return 'leaves';
  if(asset.startsWith('traffic'))return 'vehicle';
+ if(asset.startsWith('distant'))return 'vehicleFar';
  if(['seat','patio','playground'].includes(asset))return 'streetprop';
  if(n.includes('золочение'))return 'gold';
  if(n.includes('окна'))return 'window';
+ if(n.includes('фасады'))return 'masonry';
  return 'flat'
 }
 function gamma(x){return Math.round(255*clamp(x<=.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-.055,0,1))}
@@ -180,6 +185,11 @@ import {density} from '../src/homes.js';
 import {signUV,namesByShop} from '../src/facades.js';
 const addr=o=>(o.street||'').replace(/^улица (им. )?/,'ул. ').replace(/А\. ?С\. Пушкина/,'Пушкина').replace(/М\. Горького/,'Горького').replace(/Ю\. ?Клыкова/,'Клыкова').replace(/Б\.Б\.Городовикова/,'Городовикова').replace(/([А-Я])\.(?=[А-Я])/g,'$1. ')+', '+o.num;
 const publicStops=[];
+const houseNumbers=new Map();
+for(const b of buildings){
+  if(b.num&&!houseNumbers.has(b.num))houseNumbers.set(b.num,houseNumbers.size);
+}
+if(houseNumbers.size>16*45)throw Error('House number sheet is full');
 function entrance(o,store=false){
  const p=o.p;let winner=null;
  for(let a=0,d=p.length-2;a<p.length;d=a,a+=2){
@@ -244,13 +254,21 @@ function stops(){
   }
  });
  texture('brands',banners);
- const numbers=canvas(1024,1024,(c,w,h)=>{
+ const numbers=canvas(1024,2048,(c,w,h)=>{
   for(let j=0;j<publicStops.length;j++){
     const x=(j%8)*128,y=Math.floor(j/8)*48;
     c.fillStyle='#163a63';c.fillRect(x,y,128,48);
     c.strokeStyle='#e2eff7';c.lineWidth=1.6;c.strokeRect(x+4,y+3,120,42);
     c.textAlign='center';c.fillStyle='#f9ffff';c.font='bold 34px Arial';c.fillText(String(publicStops[j].num),x+64,y+37,111)
   }
+  for(const [number,idx] of houseNumbers){
+    const x=(idx%16)*64,y=960+Math.floor(idx/16)*24;
+    c.fillStyle='#153969';c.fillRect(x,y,64,24);
+    c.strokeStyle='#c1d9e9';c.lineWidth=1;c.strokeRect(x+1.5,y+1.5,61,21);
+    c.fillStyle='#f9ffff';c.font='bold 19px Arial';c.textAlign='center';
+    c.fillText(number,x+32,y+19,56);
+  }
+  console.log('House plates',houseNumbers.size);
  });
  texture('numbers',numbers);
 }
@@ -267,7 +285,7 @@ function shape(o){
  u(o.p.length/2);for(let n of o.p)f(n)
 }
 async function bakeSurvey(){
- i(809);
+ i(810);
  for(let n of box)f(n);
  const width=901,rows=621;
  u(width);u(rows);
@@ -280,7 +298,7 @@ async function bakeSurvey(){
  }
  const fixed=new Set(transforms.filter(p=>p.name.startsWith('center')).map(p=>+p.name.slice(6)));
  i(buildings.length);for(let o of buildings){
-  polygon(o);i(o.id);b(density(o));u(o.year||0);b(fixed.has(o.id)?1:0);
+  polygon(o);i(o.id);b(density(o));u(o.year||0);b(fixed.has(o.id)?1:0);u(o.num?1+houseNumbers.get(o.num):0);
   const a=o.shop;
   if(a){
    b(1);const uv=signUV('s'+(a.name||namesByShop[a.type]||'Кафе'));

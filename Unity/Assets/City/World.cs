@@ -116,6 +116,7 @@ namespace Elista
         public void RestoreSettings()
         {
             ReleaseMirror();
+            if(horizonMap)Object.Destroy(horizonMap);
             #if UNITY_EDITOR
             if(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset rp && projectMsaa>0){
                 rp.renderScale=projectScale;rp.shadowDistance=projectShadows;rp.msaaSampleCount=projectMsaa;

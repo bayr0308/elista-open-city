@@ -46,7 +46,7 @@ namespace Elista
         public Vector2 lo,hi,mid;
         public float radius,area,top;
         public bool fixedModel,shop;
-        public int id,levels,type,year,door=-1;
+        public int id,levels,type,year,plate,door=-1;
         public Vector4 sign;
         public Outline(BinaryReader reader,bool polygon,bool house=false)
         {
@@ -71,7 +71,7 @@ namespace Elista
             }
             if(house){
                 id=reader.ReadInt32();levels=reader.ReadByte();year=reader.ReadUInt16();
-                fixedModel=reader.ReadByte()>0;shop=reader.ReadByte()>0;
+                fixedModel=reader.ReadByte()>0;plate=reader.ReadUInt16()-1;shop=reader.ReadByte()>0;
                 if(shop)sign=new Vector4(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
                 top=.42f+Max(1,levels)*(type==4?3.9f:type==3?2.54f:3.03f);
             }
@@ -218,7 +218,7 @@ namespace Elista
         public Cell At(Vector2 p)=>At(Grid(p.x),Grid(p.y));
         public Survey()
         {
-            using var r=Geo.Open("Survey",809);
+            using var r=Geo.Open("Survey",810);
             min=r.V2();max=r.V2();w=r.ReadUInt16();h=r.ReadUInt16();
             relief=new short[w*h];
             Buffer.BlockCopy(r.ReadBytes(w*h*2),0,relief,0,w*h*2);

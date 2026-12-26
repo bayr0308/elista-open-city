@@ -128,12 +128,13 @@ namespace Elista
         void Pause(bool value)
         {
             if(value&&!paused&&active!=null)Save();
+            if(value)StopRearView();
             paused=value;keys=prevKeys=0;axis[0]=axis[1]=axis[2]=0;
             #if UNITY_WEBGL && !UNITY_EDITOR
             OnDemandRendering.renderFrameInterval=value?30:1;
             #endif
         }
-        void OnDestroy(){OnDemandRendering.renderFrameInterval=1;world?.RestoreSettings();}
+        void OnDestroy(){ReleaseRearView();OnDemandRendering.renderFrameInterval=1;world?.RestoreSettings();}
         static int Number(string[] args,int i=1)=>args.Length>i&&int.TryParse(args[i],out int v)?v:0;
         static float Real(string value)=>float.TryParse(value,NumberStyles.Float,CultureInfo.InvariantCulture,out float x)&&IsFiniteValue(x)?x:0;
         static bool IsFiniteValue(float x)=>!float.IsNaN(x)&&!float.IsInfinity(x);
@@ -167,6 +168,7 @@ namespace Elista
                 case "lights":stats.lights=!stats.lights;Save();break;
                 case "camera":ChangeCamera(false);break;
                 case "aerial":ChangeCamera(true);break;
+                case "cockpit":if(Car&&!Flying){camIndex=InSeat?DriverCamera:2;ChangeCamera(false);}break;
                 case "horn":if(!Flying)disturbUntil=totalTime+.65f;Send("sound",ride==Ride.Car?"horn":"bell");break;
                 case "interact":SwitchRide(false);break;
                 case "bike":SwitchRide(true);break;
@@ -218,13 +220,14 @@ namespace Elista
             totalTime+=dt;
             if(Flying)MoveFlight();
             else {Drive();PlaceCamera(dt);}
+            MirrorView();
             var focus=Flying?drone:pos;
             world.Stream(focus);
             var eye=view.transform.position;
-            view.farClipPlane=world.SkyView(eye.South(),Forward(look),eye.y-city.Y(eye.South()),camIndex>=3,dt);
+            view.farClipPlane=world.SkyView(eye.South(),Forward(look),eye.y-city.Y(eye.South()),camIndex==3||Flying,dt);
             traffic.Step(dt,focus,Car&&!Flying?1.204f:.42f,carPos,Car&&!Flying,stats.quality,race);
             if(!Flying)Advance();
-            LocalLife(focus);Flock(focus);Ducks(focus);
+            LocalLife(focus);Listen();Flock(focus);Ducks(focus);
             if(peopleShade.Begin(view,sun,stats.quality,stats.day,stats.weather==1)){
                 foreach(var local in locals)peopleShade.Add(local.person);
                 traffic.Shadows(peopleShade);
@@ -241,6 +244,7 @@ namespace Elista
 
         void Sync()
         {
+            MirrorView();
             var focus=Flying?drone:pos;
             var street=city.Street(focus);
             if(lastAddress!=street){lastAddress=street;Send("street",street);}

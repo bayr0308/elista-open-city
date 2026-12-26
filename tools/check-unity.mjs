@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {buildSync} from 'esbuild';
 import path from 'node:path';
+import {checkCatalogue} from './check-catalogue.mjs';
 
 const base=fileURLToPath(new URL('../',import.meta.url));
 const read=f=>fs.readFileSync(path.resolve(base,f));
@@ -29,15 +30,20 @@ function polygon(typed=true){
  const n=u();skip(n?8*n:12);
  if(typed)skip(2*u())
 }
-assert.equal(i(),809);
+assert.equal(i(),810);
 assert.deepEqual([f(),f(),f(),f()],raw.box);
 skip(2*u()*u());
 for(let j=u();j>0;j--)str();
 const nodes=i();skip(nodes*8);
 const roads=i();skip(roads*20);
 const houses=i(),ids=new Set();
+const plateIDs=new Map(),plates=new Map();
+for(const b of raw.buildings){
+ if(b[3]&&!plateIDs.has(b[3]))plateIDs.set(b[3],1+plateIDs.size);
+ plates.set(b[2],plateIDs.get(b[3])||0);
+}
 for(let j=0;j<houses;j++){
- polygon();ids.add(i());skip(4);if(byte())skip(16)
+ polygon();const id=i();ids.add(id);skip(4);assert.equal(u(),plates.get(id));if(byte())skip(16)
 }
 assert(roads>=25000&&houses>=11500);
 for(let n=i();n>0;n--)polygon();
@@ -62,8 +68,8 @@ assert.equal(sites[0].length,5);
 assert.equal(sites[1][5],'Колонский пруд');
 assert.equal(pos,data.length,'Survey format mismatch');
 const models=read('Unity/Assets/Resources/Models.bytes');
-assert.equal(models.readInt32LE(),803);
-for(const name of ['car','bike','bag','post','traffic2','traffic4','playground','busstop','seat','patio','kiosk','entrance','cafe0','cafe1','cafe2','pagoda','temple'])
+checkCatalogue(models);
+for(const name of ['car','bike','bag','post','traffic2','traffic4','playground','busstop','seat','patio','kiosk','entrance','cafe0','cafe1','cafe2','pagoda','temple','tailored','ped12','traffic5','civicNight','masonry','driver','vehicleFar'])
  assert(models.includes(Buffer.from(name)),name);
 for(const part of ['City','Resources','Editor','Plugins/WebGL','Scenes']){
  for(const file of fs.readdirSync(path.join(base,'Unity/Assets/',part))){

@@ -49,10 +49,11 @@ namespace Elista
                 count=0;
             }
         }
-        readonly Instances[] furniture=new Instances[8];
+        readonly Instances[] furniture=new Instances[13];
         void InitFurniture()
         {
-            var names=new[]{"seat","playground","patio","traffic0","traffic1","traffic3","traffic4","traffic5"};
+            var names=new[]{"seat","playground","patio","traffic0","traffic1","traffic3","traffic4","traffic5",
+                "distant0","distant1","distant3","distant4","distant5"};
             for(int j=0;j<names.Length;j++){
                 var a=art.parts[names[j]][0];
                 furniture[j]=new Instances{mesh=a.mesh,settings=new RenderParams(a.material){
@@ -75,7 +76,8 @@ namespace Elista
                 var d=s.p-eye;
                 float r=level==0?108:level==1?178:229;
                 if(d.sqrMagnitude>r*r||d.sqrMagnitude>2240&&Vector2.Dot(dir,d)<-9)continue;
-                var item=furniture[s.index];
+                float nearest=level==0?32f:level==1?61f:86f;
+                var item=furniture[s.index+(s.index>=3&&d.sqrMagnitude>nearest*nearest?5:0)];
                 item.m[item.count++]=s.matrix;
                 if(item.count==item.m.Length)item.Submit();
             }
@@ -119,8 +121,15 @@ namespace Elista
                     PlaceItem(0,p,side*sign,-.04f,.41f,1.04f);
                 }else{
                     if(random.Next()<.31f)continue;
-                    float width=2.79f;
+                    float width=3.126f;
                     ground.Strip(asphalt,p,dir,6.127f,width,-.052f,0xb7bdca,.125f);
+                    tile.paths.Add(new Walkway(p,dir,6.73f,width+.421f));
+                    var curb=p+side*(sign*(width*.5f+.057f));
+                    ground.Strip(paving,curb,dir,6.26f,.214f,-.044f,0xe2dbcd,.214f);
+                    if(pavement>.5f){
+                        var join=p-side*(sign*(width*.5f+.142f));
+                        Pave(join,dir,6.071f,.461f,-.06f,0xddd4c6,.192f);
+                    }
                     for(int e=-1;e<=1;e+=2)
                         ground.Strip(decals,p+dir*(e*2.942f),side,width-.151f,.112f,-.031f,0xeae3d5);
                     PlaceItem(3+random.Pick(5),p,dir*sign,-.039f,.963f,1.34f);

@@ -96,6 +96,25 @@ function atlas(night){
         rect(x+12,y+13,168,len,lit?'#ebaf73a0':'#b0b4b385');
         for(let s=14;s<len+13;s+=5)rect(x+12,y+s,168,1,'#2426225a');
       }
+      // Window blinds, desk lamps and plant silhouettes follow each room
+      // between lighting states, also on the upper floors of the square.
+      if(type!==2&&i%3!==1){
+        const q=x+(i%2?144:37);
+        rect(q-7,y+106,14,11,lit?'#6c3727':'#665652');
+        for(let j=-2;j<3;j++){
+          c.fillStyle=lit?'#48311e':'#334842';
+          c.beginPath();c.ellipse(q+j*3,y+99+Math.abs(j)*1.4,2.1,10,j*.45,0,2*PI);c.fill();
+        }
+      }
+      if(lit){
+        const a=x+58+i*9;
+        rect(a,y+13,1.9,18,'#834425');
+        const light=c.createRadialGradient(a,y+31,1,a,y+31,37);
+        light.addColorStop(0,'#ffffe8e0');light.addColorStop(1,'#ffffef00');
+        rect(a-34,y+13,68,54,light);
+        rect(a-9,y+29,18,4,'#fffff0');
+        rect(x+19+(i%2)*111,y+79,30,38,'#73422a75');
+      }
       if(!night&&i%2===0)poly([[x+75,y+13],[x+164,y+13],[x+91,y+117],[x+17,y+117]],'#d0f5ff20');
       if(type===1)for(const l of [64,125])rect(x+l,y+9,5,109,frame);
       else if(type===0)rect(x+67,y+11,5,111,frame);
@@ -161,7 +180,7 @@ function materials(){
   stone??=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,map:cladding()});
   return [new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),stone,day];
 }
-function illuminated(){
+export function illuminated(){
   if(!afterDark){
     const map=atlas(true);
     afterDark=new T.MeshLambertMaterial({side:T.DoubleSide,map,emissiveMap:map,emissive:0xa3a3a3});
@@ -187,14 +206,14 @@ class Block {
   quad(A,B,C,D,color,type=0,tex=null,top=color){
     const a=this.point(A),b=this.point(B),c=this.point(C),d=this.point(D);
     const batch=this.batches[type];
-    batch.p.push(...a,...b,...c,...a,...c,...d);
+    batch.p.push(...a,...b,...c,...d);
     if(type!==2) {
       const l=shade(color),h=shade(top);
-      batch.c.push(...l,...l,...h,...l,...h,...h);
+      batch.c.push(...l,...l,...h,...h);
     }
     if(type!==0) {
       const [u,v,U,V]=tex;
-      batch.uv.push(u,v,U,v,U,V,u,v,U,V,u,V);
+      batch.uv.push(u,v,U,v,U,V,u,V);
     }
   }
   panel(x,y,z,w,h,color,type=0,tex=null,top=color){
@@ -233,8 +252,34 @@ class Block {
   }
   window(x,y,z,w,h,k=0,sill=true){
     const v=k*128,u=192*Math.floor(this.rnd()*8);
-    this.picture(x,y,z+.029,w,h,u,v,u+192,v+128,3.8);
-    if(sill) this.box(x,y-h/2-.022,z+.115,w+.136,.115,.257,gypsum);
+    // The daylight texture sits at the back of a real reveal. Inner
+    // returns are shadowed, while the outside edges catch low sun.
+    const film=z+.029,front=z+(k===2?.091:.132);
+    const L=x-w*.5,R=x+w*.5,B=y-h*.5,T=y+h*.5;
+    const frame=k===2?0x765d46:k===3?0xb5b8b8:0xfff9e9;
+    const shade=k===2?0x453731:0xa59987;
+    this.picture(x,y,film,w,h,u,v,u+192,v+128,3.8);
+    if(w>.77&&h>.73){
+      for(const s of [-1,1]){
+        const xx=x+w*.5*s;
+        this.panel(xx,y,front,.064,h+.056,frame);
+        const t=xx-.032*s;
+        this.quad([t,B,film],[t,B,front],[t,T,front],[t,T,film],shade,0,null,0x776b5c);
+      }
+      this.panel(x,T,front,w+.064,.073,frame);
+      this.quad([L,T-.036,film],[R,T-.036,film],[R,T-.036,front],[L,T-.036,front],0x7b7061);
+      const channels=k===1?[.34,.66]:k===0?[.357]:k===3?[.5]:[];
+      for(const f of channels)this.panel(L+w*f,y,film+.034,.052,h-.04,frame);
+      if(k<2){
+        const span=k===0?.632:1,mid=k===0?.18:0;
+        this.panel(x+mid*w,B+h*.711,film+.035,w*span,.045,frame);
+      }
+      if(!sill)this.panel(x,B,front,w+.07,.056,frame);
+    }
+    if(sill){
+      this.box(x,B-.023,z+.134,w+.136,.104,.298,gypsum);
+      this.panel(x,B-.036,z+.285,w+.137,.029,white);
+    }
   }
   row(x,y,z,span,n,w,h,k=0,sill=true,ac=0){
     for(let i=0;i<n;i++){
@@ -292,6 +337,9 @@ class Block {
       g.setAttribute('position',new T.Float32BufferAttribute(p,3));
       if(c.length)g.setAttribute('color',new T.Float32BufferAttribute(c,3));
       if(uv.length)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      const idx=[];
+      for(let j=0;j<p.length/3;j+=4)idx.push(j,j+1,j+2,j,j+2,j+3);
+      g.setIndex(idx);
       g.computeVertexNormals();g.computeBoundingSphere();
       const mesh=new T.Mesh(g,mats[i]);
       mesh.name=name+[' · детали',' · фасады',' · окна и вывески'][i];

@@ -12,6 +12,7 @@ namespace Elista
         bool airborne,hero,lamps;
         int camIndex,showcase;
         Transform[] tyres;
+        Transform driver;
         Model stand;
         Transform carAO,bikeAO,footAO;
         bool Car=>ride==Ride.Car;
@@ -48,12 +49,13 @@ namespace Elista
             for(int j=0;j<tri.Length;j+=3)if(weights[tri[j]].boneIndex0>=start&&weights[tri[j+1]].boneIndex0>=start&&weights[tri[j+2]].boneIndex0>=start){
                 kept.Add(tri[j]);kept.Add(tri[j+1]);kept.Add(tri[j+2]);
             }
-            surface.vertices=frame.vertices;surface.normals=frame.normals;surface.colors32=frame.colors32;
+            surface.vertices=frame.vertices;surface.normals=frame.normals;surface.colors32=frame.colors32;surface.uv=frame.uv;
             surface.SetTriangles(kept,0);
             parkedBike=new Model("Велосипед",transform,System.Array.Empty<Part>());
             parkedBike.root.gameObject.AddComponent<MeshFilter>().sharedMesh=surface;
             parkedBike.root.gameObject.AddComponent<MeshRenderer>().sharedMaterial=part.material;
-            carAO=Shadow(1.75f,3.71f,.968f);
+            driver=car.root.Find("driver");PrepareCockpit();
+            carAO=Shadow(1.91f,4.17f,.968f);
             bikeAO=Shadow(.686f,1.62f,.72f);
             footAO=Shadow(.63f,.504f,.62f);
             tyres=new Transform[4];for(int j=0;j<4;j++)tyres[j]=car.root.Find("wheel"+j);
@@ -129,8 +131,10 @@ namespace Elista
         void ChangeCamera(bool above)
         {
             hero=false;
-            camIndex=above?(camIndex==3?0:3):(camIndex+1)%(Car?3:2);
-            look=yaw;pitch=camIndex==3?.88f:camIndex==1?.258f:.165f;hold=zoom=0;
+            if(above)camIndex=camIndex==3?0:3;
+            else camIndex=camIndex switch {0=>1,1 when Car=>2,2 when Car=>DriverCamera,_=>0};
+            look=yaw;pitch=InSeat?SeatedPitch:camIndex==3?.88f:camIndex==1?.258f:.165f;
+            hold=zoom=glance=0;
         }
         float Slope(Vector2 p,float angle,float span)
         {
@@ -176,12 +180,17 @@ namespace Elista
             bool boost=(keys&16)!=0,space=(keys&32)!=0;
             if(keys!=0||Abs(axis[0])+Abs(axis[1])>.03f)hero=false;
             hold-=dt;impact=Max(0,impact-dt);slowdown-=dt;
-            if(camIndex!=2&&(axis[0]!=0||axis[1]!=0)){
+            if(InSeat&&(axis[0]!=0||axis[1]!=0)){
+                glance=Clamp(glance-axis[0]*.004f,-1.34f,1.34f);
+                pitch=Clamp(pitch+axis[1]*.0031f,-.21f,.528f);hold=1.38f;
+            }else if(camIndex!=2&&(axis[0]!=0||axis[1]!=0)){
                 look-=axis[0]*.0055f;
                 pitch=Clamp(pitch+axis[1]*.0036f,camIndex==3?.28f:-.071f,camIndex==3?1.38f:.627f);
                 hold=2.28f;
             }
-            zoom=Clamp(zoom+axis[2]*.00074f,-.21f,.81f);
+            // Close views of a parked car or a face keep the everyday
+            // framing at normal zoom and the subject inside the near plane.
+            zoom=Clamp(zoom+axis[2]*.00074f,Foot?-.702f:Car&&camIndex<2?-.492f:-.21f,.81f);
             axis[0]=axis[1]=axis[2]=0;
             if(race&&raceTime<0){gas=steerInput=0;space=false;}
             int steps=Max(1,CeilToInt(dt*91));float step=dt/steps;
@@ -240,7 +249,9 @@ namespace Elista
         {
             pilot.Show(Foot&&active!=null);walker.Show(Foot&&active==null);bike.Show(Bike);parkedBike.Show(!Bike);
             stand.Show(active==null&&(origin-pos).sqrMagnitude<76*76);
-            if(stand.root.gameObject.activeSelf)stand.motion.Step(dt,0,false);
+            if(stand.root.gameObject.activeSelf){stand.motion.Step(dt,0,false);stand.motion.Expression(totalTime+2.18f);}
+            Dashboard();
+            world.Coachwork(carPos);
             var rot=city.Ground(carPos,carYaw);
             car.Move(city.Pos(carPos,-.018f),rot*Quaternion.Euler(0,0,Car?lean*Rad2Deg:0));
             carAO.SetPositionAndRotation(city.Pos(carPos,.016f),rot);
@@ -255,12 +266,12 @@ namespace Elista
             bikeAO.SetPositionAndRotation(city.Pos(bikePos,.021f),r);
             if(Bike){
                 bike.Move(city.Pos(pos,-.009f),r*Quaternion.Euler(0,0,lean*Rad2Deg));
-                bike.motion.Step(dt,speed,false);
+                bike.motion.Step(dt,speed,false);bike.motion.Expression(totalTime);
             }else parkedBike.Move(city.Pos(bikePos,-.021f),r*Quaternion.Euler(0,0,-8));
             footAO.gameObject.SetActive(Foot);
             if(Foot){
                 var body=active==null?walker:pilot;
-                body.Move(city.Pos(pos,h-.014f),Turn(yaw));body.motion.Step(dt,speed,airborne);
+                body.Move(city.Pos(pos,h-.014f),Turn(yaw));body.motion.Step(dt,speed,airborne);body.motion.Expression(totalTime);
                 footAO.SetPositionAndRotation(city.Pos(pos,.023f),city.Ground(pos,yaw));
             }
         }
@@ -269,6 +280,7 @@ namespace Elista
             bool portrait=Screen.width<Screen.height;
             bool high=camIndex==3,hood=camIndex==2&&Car;
             float vel=Clamp01(Abs(speed)/(Bike?13:40));
+            if(InSeat){DriverView(portrait,vel,delta);return;}
             float follow=Car?(camIndex==1?.258f:.184f):Bike?.143f:.158f;
             if(hero){
                 look=showcase switch {1=>1.68f,2=>.13f,3=>.112f,4=>-.11f,_=>portrait?-.71f:-.46f};
@@ -283,6 +295,10 @@ namespace Elista
             float off=hero?0:pitch-follow;
             y=Max(.62f,y+d*Sin(off)*.89f);d*=Cos(off);
             d*=1+zoom;y=1.12f+(y-1.12f)*(1+zoom)+h*.65f;
+            if(Foot&&!high&&zoom<-.21f){
+                float portraitWeight=SmoothStep(0,1,(-zoom-.21f)/.492f);
+                y+=portraitWeight*.485f;
+            }
             float fov=Car?hero?(showcase>0?58:52):58+vel*9:Bike?58+vel*6:59;
             if(hood){d=-.838f;y=1.31f;pitch=.057f;look=yaw;fov=74;}
             if(high){d=96*(1+zoom)*Cos(pitch);y=96*(1+zoom)*Sin(pitch)+1;fov=59;}

@@ -211,8 +211,8 @@ function uniform(tools) {
 const colors=[0x109446,DEEP,REFLECT,0x202c38];
 const walking={colors,cache:[],decorate:uniform};
 
-export function makeCourier(variant=0) {
-  return makeRunner(variant,walking);
+export function makeCourier(variant=0,pattern=null) {
+  return makeRunner(variant,walking,pattern);
 }
 
 const radius=.342, axle=.541, crankY=.317, pedalLength=.165;
@@ -377,6 +377,6 @@ function ride({cycle,sides,pelvis,chest,head},v,scale) {
 }
 
 const cycling={colors,cache:[],decorate:uniform,extendRig:frameRig,animate:ride};
-export function makeCyclist(variant=1) {
-  return makeRunner(variant,cycling);
+export function makeCyclist(variant=1,pattern=null) {
+  return makeRunner(variant,cycling,pattern);
 }

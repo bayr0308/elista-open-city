@@ -7,6 +7,7 @@ Shader "Elista/City" {
   _Floodlit ("Architectural lighting", Float) = 0
   [NoScaleOffset] _Pond ("Far shore", 2D) = "black" {}
   _Reflection ("Pond reflection", Float) = 0
+  [PerRendererData] _Roll ("Wheel phase and brakes", Vector) = (0,0,0,0)
   [Enum(UnityEngine.Rendering.BlendMode)] _Src ("Source", Float) = 1
   [Enum(UnityEngine.Rendering.BlendMode)] _Dst ("Destination", Float) = 0
   [Toggle] _Depth ("Write depth", Float) = 1
@@ -22,11 +23,12 @@ Shader "Elista/City" {
   TEXTURE2D(_NightMap); SAMPLER(sampler_NightMap);
   TEXTURE2D(_SkyStrip); SAMPLER(sampler_SkyStrip);
   TEXTURE2D(_Noise); SAMPLER(sampler_Noise);
+  TEXTURE2D(_StreetProfile); SAMPLER(sampler_StreetProfile);
   float4 _Lanterns[6];
   float4 _SunPos;
   float _Wet, _Aurora, _Flight, _Detail, _SunYaw;
   CBUFFER_START(UnityPerMaterial)
-   float4 _Tint,_District;
+   float4 _Tint,_District,_Roll;
    float4x4 _BankMatrix;
    float _Reflection;
    float _Style, _Src, _Dst, _Depth, _Bias, _Floodlit;
@@ -40,7 +42,38 @@ Shader "Elista/City" {
    float2 uv:TEXCOORD0;
    UNITY_VERTEX_INPUT_INSTANCE_ID
   };
+  void moveAxles(inout app v){
+    if(_Style==13 && v.uv.x>.01){
+      float2 center=float2(v.uv.x,-v.uv.y);
+      float2x2 turn=float2x2(1.+_Roll.y,-_Roll.x,_Roll.x,1.+_Roll.y);
+      v.pos.yz=center+mul(turn,v.pos.yz-center);
+      v.n.yz=mul(turn,v.n.yz);
+    }
+  }
+  // Match the A-pillars and crown in src/car.js. Radius is in metres.
+  // Both shadows and colour use this function to follow the same arc.
+  float rainCycle(){
+    return .5-.5*cos(6.283185*min(1.,frac(_ElistaTime*.64)*1.36));
+  }
+  float3 windshieldBlade(float2 encoded,float lift){
+    bool left=encoded.x<0.;
+    float r=abs(encoded.x)-.012;
+    float h=encoded.y;
+    float a=left?.127+rainCycle()*1.696:.184+rainCycle()*1.61;
+    float cs=cos(a),sn=sin(a);
+    float x=(left?-.387:.098)+r*cs-h*sn;
+    float y=(.025+r*sn+h*cs)/.952;
+    float arc=sin(3.141593*y);
+    float width=lerp(.783,.596,y)+.028*arc;
+    float crown=1.-x*x/(width*width);
+    float3 pos;
+    pos.x=x;
+    pos.y=.883+.454*y+crown*(.057-.015*y+.014*arc)+.74*lift;
+    pos.z=.982-.802*y+.059*arc+crown*(.105-.052*y+.021*arc)+.74*lift;
+    return pos;
+  }
   float3 worldPoint(app v) {
+    if(_Style==37&&_Wet>.01)v.pos.xyz=windshieldBlade(v.uv,v.color.a*.1);
     float3 pos=TransformObjectToWorld(v.pos.xyz);
     if(_Style==4 && v.pos.y>.31) {
       float t=_ElistaTime*1.35+pos.x*.37-pos.z*.14;
@@ -106,6 +139,7 @@ Shader "Elista/City" {
    };
    vary vert(app v) {
      UNITY_SETUP_INSTANCE_ID(v);
+     moveAxles(v);
      vary o;o.world=worldPoint(v);o.pos=TransformWorldToHClip(o.world);
      if(_Style==20 && distance(v.uv,_District.xy)<_District.z)o.pos=float4(-2.,-2.,-2.,1.);
      o.normal=TransformObjectToWorldNormal(v.n);o.uv=v.uv;
@@ -126,6 +160,8 @@ Shader "Elista/City" {
      }
      return lerp(_ElistaHaze.rgb*.123,sky,smoothstep(-.074,.12,r.y));
    }
+   #include "CarOptics.hlsl"
+   #include "StreetFacades.hlsl"
    half3 streetLight(float3 p,half3 n,half3 view,half3 base,half gloss){
      float3 bounced=0;
      [unroll] for(int j=0;j<6;j++){
@@ -147,6 +183,14 @@ Shader "Elista/City" {
      float d2=max(dot(toEye,toEye),.001);
      half3 view=toEye*rsqrt(d2);
      float mist=1.-exp2(-_ElistaFog*_ElistaFog*d2*lerp(1.38,.259,_Flight));
+     if(_Style==35){
+       if(_Reflection>.5){
+         half3 rear=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,p.uv).rgb;
+         return half4(rear*half3(.771,.851,.914)+half3(.013,.029,.037)*(1.-_Night*.74),1);
+       }
+       half3 cloud=envLight(reflect(-view,normalize(p.normal)));
+       return half4(cloud*.51+half3(.041,.062,.083)*(.85-.76*_Night),1);
+     }
      if(_Style==20){
        Light main=GetMainLight();
        half3 hemi=lerp(_ElistaFill.rgb,_ElistaSky.rgb,saturate(.49+.51*p.normal.y));
@@ -195,6 +239,9 @@ Shader "Elista/City" {
      half4 albedo=tex*p.color;
      if(_Style==4)clip(tex.a-.405);
      half3 n=normalize(p.normal);
+     // Body panels are generated on both sides of their centreline.
+     // Use the exposed face for two-sided paint, upholstery and chrome.
+     if((_Style==3||_Style==5||_Style==11||_Style==12||_Style==13||(_Style>=27&&_Style<=32)||_Style==34||_Style==36)&&dot(n,view)<0.)n=-n;
      Light key=GetMainLight(TransformWorldToShadowCoord(p.world));
      half k=saturate(dot(n,key.direction));
      half shade=lerp(key.shadowAttenuation,1,GetMainLightShadowFade(p.world));
@@ -208,12 +255,13 @@ Shader "Elista/City" {
      }
      half3 col=albedo.rgb*lit;
      if(_Style==1){
-       half3 windows=SAMPLE_TEXTURE2D(_NightMap,sampler_NightMap,p.uv).rgb;
-       col+=windows*(_Night*_Night*1.26+_Sunset*.093);
-       half glass=saturate((tex.b-tex.r+.012)*9.2);
-       half3 r=reflect(-view,n);
-       col+=glass*(_ElistaHaze.rgb*.144*smoothstep(-.23,.27,r.y)+
-                 key.color*pow(saturate(dot(r,key.direction)),66.)*shade*.636);
+       col=districtWalls(p.uv,p.world,albedo.rgb,lit,n,view,key.direction,key.color,shade,d2);
+     }
+     if(_Style==33){
+       half2 sand=SAMPLE_TEXTURE2D(_Noise,sampler_Noise,p.uv*.812).rg;
+       half grit=SAMPLE_TEXTURE2D(_Noise,sampler_Noise,p.uv*3.48).r;
+       col*=(1.+(sand.y-.5)*.129+(grit-.5)*.119);
+       col+=albedo.rgb*_Night*half3(.052,.031,.011);
      }
      if(_Style==22){
        half facing=saturate(abs(dot(n,view)));
@@ -290,35 +338,72 @@ Shader "Elista/City" {
        col=lerp(water,mirror,.251+.684*horizon)+key.color*(sparkle*.275+glint*3.82)*shade;
        col+=half3(.91,.97,.99)*pow(saturate(small*2.2+.22),15.)*(.081+.22*horizon)*(1.-_Night)*saturate(1.-d*.007);
      }
-     if(_Style==2 || _Style==3 || _Style==5 || _Style==6 || _Style==12) {
-       half facing=saturate(abs(dot(n,view)));
-       half edge=pow(1-facing,4);
+     if(_Style==2){
        half3 r=reflect(-view,n);
-       half3 env=lerp(half3(.074,.10,.138),_ElistaHaze.rgb*.79,smoothstep(-.12,.15,r.y));
-       half s=pow(saturate(dot(r,key.direction)),55)*shade;
-       if(_Style==2) col+=albedo.rgb*half3(.084,.035,0)+s*half3(.95,.75,.22)+_Night*half3(.32,.102,.008);
-       if(_Style==3 || _Style==5) {
-         env=envLight(r);
-         half2 v=mul(half2x2(.82,-.57,.57,.82),r.xz);
-         half span=frac((v.x*3.1+v.y)*2.12);
-         half tower=smoothstep(.07,.105,span)*(1.-smoothstep(.76,.79,span));
-         tower*=1-smoothstep(.135,.191,r.y);
-         env*=1.-tower*(.41+.071*step(.23,span));
-         half fresnel=pow(1-facing,3);
-         if(_Style==3)col=col*(.83+.09*saturate(n.y))+env*(.056+.264*fresnel)+key.color*s*.65;
-         else col=col*.39+env*(.181+.37*fresnel)+key.color*s*.65;
-       }
-       if(_Style==12) col+=env*(.018+.066*edge)+key.color*s*.79;
-       if(_Style==6) col+=env*.08+s*.11+_Night*albedo.rgb*half3(.94,.69,.32);
+       col+=albedo.rgb*half3(.084,.035,0)+pow(saturate(dot(r,key.direction)),55.)*shade*half3(.95,.75,.22)+_Night*half3(.32,.102,.008);
      }
+     if(_Style==3||_Style==5||_Style==11||_Style==12||_Style==27||_Style==28){
+       half4 coating=vehicleFinish(p.world,albedo.rgb,lit,n,view,key.direction,key.color,shade);
+       col=coating.rgb;albedo.a=coating.a;
+     }
+     if(_Style==6)col=civicGlass(p.uv,albedo.rgb,lit,n,view,key.direction,key.color,shade);
      if(_Style==13){
-       half3 r=reflect(-view,n);
-       half3 vehicleEnv=lerp(half3(.028,.039,.079),_ElistaHaze.rgb*.86,smoothstep(-.097,.16,r.y));
-       half gloss=pow(1-saturate(abs(dot(n,view))),4);
-       col+=vehicleEnv*(.025+.102*gloss)+key.color*pow(saturate(dot(r,key.direction)),55)*shade*.35;
+       col=passingCar(albedo.rgb,lit,n,view,key.direction,key.color*shade,p.color.a);
+       albedo.a=1;
+     }
+     if(_Style==29){
        half rear=step(.73,albedo.r)*(1-step(.067,albedo.g))*(1-step(.063,albedo.b));
        half head=step(.965,albedo.r)*step(.805,albedo.g);
        col+=albedo.rgb*_Night*(rear*1.1+head*1.46);
+     }
+     if(_Style==30||_Style==34){
+       half bright=1.-smoothstep(.2,.8,p.color.a);
+       half nearCabin=.25+.22*_DriverView;
+       col=albedo.rgb*(nearCabin*lit+nearCabin*(1.-.84*_Night));
+       col+=albedo.rgb*(.61+_Night*.42)*bright;
+       if(_DriverView>.5){
+         float3 local=TransformWorldToObject(p.world);
+         half grain=SAMPLE_TEXTURE2D(_Noise,sampler_Noise,local.xy*7.7+local.z*5.7).r;
+         col*=1.+(grain-.5)*.084*(1.-bright);
+         col+=pow(saturate(dot(reflect(-view,n),key.direction)),26.)*shade*key.color*.061;
+       }
+       albedo.a=1;
+     }
+     if(_Style==37){
+       col=albedo.rgb*(.43+.447*lit);
+       albedo.a=1;
+     }
+     if(_Style==36){
+       half skin=1.-step(.978,p.color.a);
+       col=albedo.rgb*(lit*.49+half3(.246,.219,.213)*(1.-_Night*.88));
+       col+=albedo.rgb*skin*half3(.124,.086,.051)*(1.-_Night*.65);
+       col*=.854+.146*max(dot(view,n),0.);
+       albedo.a=1;
+     }
+     if(_Style==31)col=albedo.rgb*(.583*lit+.363);
+     if(_Style==32){
+       // The skinning pass carries a rest-space UV and a material code.
+       // Only use dye variations in bind space. World noise would swim
+       // across the sleeves and face as people move.
+       half tag=p.color.a;
+       half skin=step(.57,tag)*(1.-step(.74,tag));
+       half hair=step(.405,tag)*(1.-step(.57,tag));
+       half wool=step(.74,tag)*(1.-step(.91,tag));
+       half steel=1.-step(.21,tag);
+       half grain=SAMPLE_TEXTURE2D(_Noise,sampler_Noise,p.uv*.861).r-.5;
+       half nap=SAMPLE_TEXTURE2D(_Noise,sampler_Noise,p.uv*half2(.071,.23)).g-.5;
+       half rim=1.-saturate(dot(view,n));
+       half velvet=rim*rim*(.032+.046*wool+.058*hair);
+       half wrap=saturate(dot(n,key.direction)*.73+.27);
+       half3 diffuse=lit+skin*(wrap-k)*shade*sunColor*half3(1.,.69,.55);
+       diffuse+=half3(.083,.067,.053)*(.85+.62*skin)*(.42+.58*(1.-_Night));
+       half3 c=albedo.rgb*(1.+grain*(wool*.137+.031)+nap*(wool*.091+hair*.184));
+       half3 r=reflect(-view,n);
+       half highlight=pow(saturate(dot(r,key.direction)),14.+60.*steel);
+       half glint=(.014+.19*steel+.035*hair+.015*skin)*highlight;
+       col=c*diffuse+sunColor*shade*glint+hemi*velvet;
+       col+=sunColor*rim*rim*wrap*(.037+skin*.045+hair*.127)*shade;
+       albedo.a=1;
      }
      if(_Floodlit>.5&&_Night>.04){
        // A warm wash up the columns, under the eaves and along the white
@@ -335,7 +420,7 @@ Shader "Elista/City" {
      if(_Style==8)col=albedo.rgb*(.92+_Night*.35);
      if(_Style==9)col=albedo.rgb;
      if(_Style==10){albedo.a*=_Night*.72;col=albedo.rgb;}
-     if(_Style==11)col+=albedo.rgb*(.14+_Night*.53);
+     if(_Style==11)col+=albedo.rgb*.036;
      if(_Night>.02 && _Detail>.1 && d2<2916. && _Style!=7 && _Style!=8 && _Style!=9 && _Style!=10){
        half gloss=(_Style==3||_Style==5||_Style==13)?.57:(_Style==14||_Style==15)?.057+_Wet*.55:.012;
        col+=streetLight(p.world,n,view,albedo.rgb,gloss);
@@ -378,6 +463,7 @@ Shader "Elista/City" {
    struct shadowVary {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;};
    shadowVary sv(app v){
      UNITY_SETUP_INSTANCE_ID(v);
+     moveAxles(v);
      shadowVary o;o.uv=v.uv;
      float3 n=TransformObjectToWorldNormal(v.n);
      o.pos=ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(worldPoint(v),n,_LightDirection)));
