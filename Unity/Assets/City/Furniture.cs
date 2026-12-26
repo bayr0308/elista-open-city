@@ -115,7 +115,7 @@ namespace Elista
                 Vector2 p=road.a.p+dir*k+side*(sign*(road.width*.5f+pavement+(seat?.49f:1.522f)));
                 if(!Available(p,seat?1.69f:2.61f,seat?1.48f:1.36f))continue;
                 if(seat){
-                    ground.Strip(paving,p,dir,4.27f,1.98f,-.062f,0xe3d7c8,.168f);
+                    Pave(p,dir,4.27f,1.98f,-.062f,0xe3d7c8,.168f);
                     PlaceItem(0,p,side*sign,-.04f,.41f,1.04f);
                 }else{
                     if(random.Next()<.31f)continue;
@@ -134,13 +134,13 @@ namespace Elista
             var r=new Rand(17861*building.id+5769);
             var p=wall+normal*3.13f+axis*(r.Next()>.5f?5.3f:-5.3f);
             if(Available(p,1.89f,.718f)){
-                ground.Strip(paving,p,axis,3.98f,1.623f,-.061f,0xf0eee7,.186f);
+                Pave(p,axis,3.98f,1.623f,-.061f,0xf0eee7,.186f);
                 PlaceItem(0,p,-normal,-.045f,.397f,.994f);
             }
             if(r.Next()>.37f)return;
             var yard=wall+normal*12.67f;
             if(Available(yard,5.4f,5.16f)){
-                ground.Strip(paving,yard,axis,10.06f,7.88f,-.083f,0xf9d9a8,.177f);
+                Pave(yard,axis,10.06f,7.88f,-.083f,0xf9d9a8,.177f);
                 PlaceItem(1,yard,normal,-.062f,1.28f,0);
                 tile.blocks.Add(new Obstacle(yard-axis*2.41f,.42f,axis,1.18f,true));
             }

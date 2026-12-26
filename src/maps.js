@@ -124,6 +124,12 @@ function drawMap(c,w,h,pos,k,yaw,state,small=false){
  c.save();c.translate(mx,my);c.rotate(yaw);c.scale(k,k);c.translate(-pos.x,-pos.z);c.lineCap='round';c.lineJoin='round';
  drawTiles(c,mx,my,w,h,pos,k,small,state.relief);
  c.globalAlpha=1;
+ if(!small&&state.spot?.polygon){
+  const v=state.spot.polygon;
+  c.beginPath();c.moveTo(v[0],v[1]);
+  for(let n=2;n<v.length;n+=2)c.lineTo(v[n],v[n+1]);
+  c.closePath();c.lineWidth=2/k;c.fillStyle='#ffcb4257';c.strokeStyle='#ffda46';c.fill();c.stroke()
+ }
  const active=state.job?'#61f59d':accent;
  if(path.length>1){
   stroke(c,path,state.job?'#145032':'#564019',7/k);stroke(c,path,active,4.4/k)
@@ -172,6 +178,19 @@ function drawMap(c,w,h,pos,k,yaw,state,small=false){
    let d=Math.hypot(x-mx,y-my);if(d>w*.439){x=mx+(x-mx)*w*.439/d;y=my+(y-my)*w*.439/d}
   }
   dot(c,x,y,small?8:11,active,'#172436',2);dot(c,x,y,small?3:4,'#1d283b','',0)
+ }
+ if(!small&&state.spot){
+  const point=state.spot;
+  const [x,y]=toXY(point.x,point.z);
+  dot(c,x,y,17,'#ffde4733',accent,1.3);
+  dot(c,x,y,8,accent);dot(c,x,y,3,'#182635','',0);
+  if(point.name){
+   const line=point.name;
+   c.font='800 14px Manrope';c.textAlign='center';c.textBaseline='middle';
+   const width=Math.min(w-32,c.measureText(line).width+18);
+   c.fillStyle='#132232e6';c.fillRect(x-width/2,y-54,width,28);
+   c.fillStyle='#ffe292';c.fillText(line,x,y-40,width-10)
+  }
  }
  if(!drive){
   let [x,y]=toXY(car.x,car.z);if(dist(player,car)*k>14){

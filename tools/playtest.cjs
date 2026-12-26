@@ -32,6 +32,9 @@ async function test(){
     const event=api.event,frame=api.update;
     api.event=(key,s)=>{
      if(['board','save','route','accepted','venues'].includes(key))facts[key]=JSON.parse(s);
+     if(key==='sound')facts.lastSound=s;
+     if(key==='talk'&&s)facts.phrase=JSON.parse(s)[2];
+     if(key==='flight')facts.flight=s;
      event(key,s)
     };
     api.update=a=>{facts.frame=Array.from(a);frame(a)}
@@ -45,6 +48,35 @@ async function test(){
   assert.equal(facts.frame[5],1);assert.equal(facts.venues.coords.length,18);
   await p.keyboard.press('f');await p.waitForFunction(()=>seen.frame[5]===0);
   await p.keyboard.press('f');await p.waitForFunction(()=>seen.frame[5]===1);
+  // Check that entering and leaving flight is reversible and that the
+  // free camera responds to manual input without displacing the driver.
+  await p.keyboard.press('o');
+  await p.waitForFunction(()=>seen.frame[21]===4&&seen.flight==='orbit'&&seen.frame[16]>27);
+  await p.keyboard.down('Space');
+  await p.waitForFunction(()=>seen.flight==='fly'&&seen.frame[16]>35);
+  await p.keyboard.up('Space');await p.keyboard.press('j');
+  await p.waitForFunction(()=>seen.frame[21]===0&&seen.frame[5]===1);
+  assert(Math.abs((await read()).frame[0]+19.7)<.1);
+  await p.keyboard.press('y');await p.waitForFunction(()=>seen.save.weather===1);
+  await p.keyboard.press('y');await p.waitForFunction(()=>seen.save.weather===2&&seen.save.day===2);
+  await p.keyboard.press('t');await p.waitForFunction(()=>seen.save.weather===0&&seen.save.day===0);
+  await p.keyboard.press('i');assert(await p.locator('#hud').evaluate(el=>el.classList.contains('clean')));
+  await p.keyboard.press('i');
+  await p.keyboard.press('/');
+  await p.locator('#query').fill('1 мкр 20');await p.keyboard.press('Enter');
+  await click('navigate');await p.waitForFunction(()=>seen.route.name==='1-й микрорайон, 20');
+  assert((await read()).route.path.length>10);
+  await p.keyboard.press('/');await p.locator('#query').fill('Колонский пруд');
+  await p.keyboard.press('Enter');await click('travel');
+  await p.waitForFunction(()=>seen.frame[5]===0&&seen.frame[1]<-1530);
+  assert(Math.abs((await read()).frame[6]-135.94)<.1);
+  await p.keyboard.down('w');
+  try{await p.waitForFunction(()=>seen.frame[20]===10,undefined,{timeout:4900})}
+  finally{await p.keyboard.up('w')}
+  await p.keyboard.press('e');
+  await p.waitForFunction(()=>seen.lastSound==='ducks',undefined,{timeout:2800});
+  await p.keyboard.press('m');await click('landmarks');await click('pick0');await click('travel');
+  await p.waitForFunction(()=>seen.frame[5]===1&&Math.abs(seen.frame[0]+19.7)<.2);
   await p.keyboard.press('m');await click('venues');
   assert.equal(await p.locator('#destinations .dest').count(),9);
   await click('pick3');await click('ordersHere');
@@ -52,6 +84,8 @@ async function test(){
   assert(facts.board.offers.every(v=>v.name==='Coffee Garden'));
   assert.equal(new Set(facts.board.offers.map(v=>v.address)).size,3);
   await click('order0');await p.waitForFunction(()=>seen.frame[5]===2&&seen.route.kind==='pickup');
+  await p.keyboard.press('j');await p.waitForTimeout(250);
+  assert.notEqual((await read()).frame[21],4);
   await p.keyboard.down('w');
   await p.waitForFunction(()=>seen.frame[4]>2);
   await p.keyboard.up('w');await p.keyboard.press('m');
@@ -64,8 +98,16 @@ async function test(){
   await p.keyboard.press('g');await click('cancelJob');
   await p.waitForFunction(()=>seen.route.kind==='free');
   assert.equal((await read()).save.cash,0);
+  await p.reload();await ready();
+  await p.keyboard.press('f');await p.waitForFunction(()=>seen.frame[5]===0);
+  await p.keyboard.down('w');
+  try{await p.waitForFunction(()=>seen.frame[1]<15.3,undefined,{timeout:4600})}
+  finally{await p.keyboard.up('w')}
+  await p.waitForFunction(()=>seen.frame[20]===8,undefined,{timeout:4100});
+  await p.keyboard.press('e');
+  await p.waitForFunction(()=>seen.lastSound==='birds',undefined,{timeout:3100});
   assert.deepEqual(errors,[]);
-  console.log('OK · Actual Unity player · walking · car · cafés · bicycle · map · saved order · cancellation')
+  console.log('OK · Actual Unity player · walking · car · cafés · bicycle · map · pond · ducks · flight · weather · pigeons · saved order · cancellation')
  }finally{
   if(browser)await browser.close();
   server.close()

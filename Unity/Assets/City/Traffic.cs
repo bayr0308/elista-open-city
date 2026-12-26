@@ -36,10 +36,12 @@ namespace Elista
                 bool motor=(j&1)==0;
                 int k=j/2;
                 bool bus=motor&&(k==4||k==14);
-                bool cycle=!motor&&(k==2||k==9||k==17);
-                string name=motor?"traffic"+(bus?2:k%5==2?5:k%5==4?4:k%5):cycle?"rider":k%6==1?"post":"ped"+(k%6+1);
+                // One delivery rider in the active neighbourhood, including the low quality tier.
+                bool cycle=!motor&&k==9;
+                string name=motor?"traffic"+(bus?2:k%5==2?5:k%5==4?4:k%5):cycle?"rider":"ped"+(k%6+1);
                 var a=agents[j]=new Agent{motor=motor,cycle=cycle,bus=bus,model=art.Create(name,motor?cars:people),
                     crossing=!motor&&!cycle&&(k==0||k==3||k==6||k==11||k==15),cruise=motor?rng.Range(8.7f,13.4f):cycle?rng.Range(3.21f,5.75f):rng.Range(1.11f,1.63f)};
+                if(cycle)a.model.root.localScale=Vector3.one*.968f;
                 var shade=new Batch(art.Mat("ao"));
                 shade.Shadow(Vector2.zero,.012f,a.Width*1.67f,a.Radius*1.48f,Vector2.right,motor?.76f:.54f,12);
                 shade.Spawn(a.model.root,"Тень");
@@ -190,6 +192,10 @@ namespace Elista
                 }
             }
             a.point=Vector2.MoveTowards(a.point,p,Max(.5f,a.speed*1.28f)*dt);
+        }
+        public void Shadows(LongShadows cast)
+        {
+            foreach(var a in agents)if(a.active&&!a.motor)cast.Add(a.model);
         }
         public void Step(float dt,Vector2 player,float radius,Vector2 parked,bool inCar,int level,bool race)
         {

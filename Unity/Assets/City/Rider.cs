@@ -37,6 +37,7 @@ namespace Elista
             car=art.Create("car",transform);bike=art.Create("bike",transform);
             walker=art.Create("walk",transform);pilot=art.Create("bag",transform);
             stand=art.Create("post",transform);
+            stand.root.localScale=Vector3.one*.954f;
             var point=new Vector2(-10.2f,20.56f);
             stand.Move(city.Pos(point),Turn(.61f));
             var part=art.parts["bike"][0];var frame=part.mesh;
@@ -92,9 +93,16 @@ namespace Elista
             }
             if(Car||Bike){
                 bool wasCar=Car;
+                bool firstStep=hero&&Car&&(pos-origin).sqrMagnitude<2.1f;
                 pos=Door(pos,yaw,Car?1.99f:1.04f);
+                if(firstStep){
+                    var curb=carPos+Forward(yaw).Right()*3.43f;
+                    if(city.Clear(curb,.56f)&&!world.ResolveObstacles(ref curb,.58f))pos=curb;
+                    yaw=Angle(city.places[0].center-pos);
+                }
                 ride=Ride.Walk;
                 ResetMotion();PositionModels();
+                if(firstStep){pitch=.045f;return;}
                 Toast(wasCar?"Ты пешком  ·  B для велосипеда":"Велосипед припаркован  ·  B снова в седло");
             }else if(active!=null||BikeDistance<CarDistance&&BikeDistance<3.52f){
                 TakeBike();Toast("Ты на велосипеде","bell");
@@ -231,7 +239,7 @@ namespace Elista
         void PositionModels()
         {
             pilot.Show(Foot&&active!=null);walker.Show(Foot&&active==null);bike.Show(Bike);parkedBike.Show(!Bike);
-            stand.Show((origin-pos).sqrMagnitude<155*155);
+            stand.Show(active==null&&(origin-pos).sqrMagnitude<76*76);
             if(stand.root.gameObject.activeSelf)stand.motion.Step(dt,0,false);
             var rot=city.Ground(carPos,carYaw);
             car.Move(city.Pos(carPos,-.018f),rot*Quaternion.Euler(0,0,Car?lean*Rad2Deg:0));
@@ -264,7 +272,7 @@ namespace Elista
             float follow=Car?(camIndex==1?.258f:.184f):Bike?.143f:.158f;
             if(hero){
                 look=showcase switch {1=>1.68f,2=>.13f,3=>.112f,4=>-.11f,_=>portrait?-.71f:-.46f};
-                pitch=showcase switch {1=>.037f,2=>.082f,3=>.012f,4=>.035f,_=>portrait?.07f:.082f};
+                pitch=showcase switch {1=>.037f,2=>.082f,3=>.012f,4=>.035f,_=>portrait?.045f:.026f};
             }else if(!high&&!Foot&&(hold<=0||hood)){
                 look+=Diff(look,yaw)*(hood?1:Ease(Bike?6.24f:4.84f,delta));
                 pitch=Lerp(pitch,follow,Ease(4.6f,delta));

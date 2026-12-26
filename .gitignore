@@ -4,6 +4,7 @@ osm.json
 .DS_Store
 
 context.json
+/pond.json
 *.tif
 test-site/
 

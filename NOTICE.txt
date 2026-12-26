@@ -3,6 +3,10 @@ https://copernicus-dem-30m.s3.amazonaws.com/readme.html
 
 Map data © OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright
 
+Unity daylight sky · Kloofendal 48d Partly Cloudy (Pure Sky) · Greg Zaal, sky edits by Jarod Guest · Poly Haven · CC0 1.0
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://polyhaven.com/license
+
 Three.js
 The MIT License
 

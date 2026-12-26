@@ -1,4 +1,5 @@
 import dem from './elevation.json';
+import pond from './kolonsky.json';
 export const attribution=dem.license;
 const {x0,z0,sx,sz,W,H}=dem;
 const grid=new Int16Array(W*H);
@@ -26,10 +27,29 @@ export function survey(x,z){
  return cubic(row(k-W,t),row(k,t),row(k+W,t),row(k+2*W,t),v-iz)*.1
 }
 const platforms=[[4,-6,38,61],[-139,29,25,46],[65,82,24,52],[1098,-182,54,112],[2191,1186,44,86]].map(([x,z,r,R])=>[x,z,r,R,survey(x,z)-datum]);
+// Copernicus is a surface model. Its samples across the pond vary by a few
+// metres. Hold the water at the median of a 5 m survey grid in the polygon.
+// One lattice diagonal outside the bank keeps the last triangle horizontal.
+const shore=pond.edge.map(v=>v*.1);
+export const waterline=135.94;
+function bankDistance(x,z){
+ let hit=false,d2=1e8;
+ for(let j=0,i=shore.length-2;j<shore.length;i=j,j+=2){
+  const u=shore[i],v=shore[i+1],dx=shore[j]-u,dz=shore[j+1]-v;
+  if((v>z)!==(v+dz>z)&&x<u+dx*(z-v)/dz)hit=!hit;
+  const t=sat(((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz),0,1);
+  d2=Math.min(d2,(x-u-dx*t)**2+(z-v-dz*t)**2)
+ }
+ return hit?0:Math.sqrt(d2)
+}
 // Work in local metres. The heights are never vertically exaggerated.
 // A small level pad at each hero building keeps its steps and base attached.
 function sample(x,z){
  let value=survey(x,z)-datum;
+ if(x>-570&&x< -140&&z> -1860&&z< -1440){
+  const d=bankDistance(x,z);
+  if(d<93)return mix(waterline-datum,value,smooth(sat((d-28.5)/64.5,0,1)))
+ }
  if(x>-230&&x<2350&&z>-320&&z<1320)for(let [u,v,r,R,h] of platforms){
   if(Math.abs(x-u)>R||Math.abs(z-v)>R)continue;
   let d=Math.hypot(x-u,z-v);

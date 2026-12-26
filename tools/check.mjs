@@ -30,6 +30,11 @@ for(let x=box[0];x<=box[2];x+=STEP)for(let z=box[1];z<=box[3];z+=STEP){
  min=Math.min(min,h);max=Math.max(max,h)
 }
 assert.ok(max-min>120,'Incomplete elevation field');
+const pond=api.areas.find(a=>a.kind===1&&api.inside(-385,-1642,a.p));
+assert(pond&&pond.area>24000&&pond.area<25000,'Survey shoreline');
+for(let j=0;j<pond.p.length;j+=2){
+ assert.ok(Math.abs(height(pond.p[j],pond.p[j+1])+datum-api.waterline)<.01,'Shore is not level');
+}
 let count=0;
 for(let i=0;i<roads.length;i+=7){
  let r=roads[i],w=r.w*.5,dx=r.dx*w,dz=r.dz*w;

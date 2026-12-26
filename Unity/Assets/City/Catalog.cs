@@ -62,6 +62,8 @@ namespace Elista
     internal sealed class Motion
     {
         readonly Transform[] bones;
+        readonly string[] labels;
+        public Transform Bone(string name)=>bones[System.Array.IndexOf(labels,name)];
         readonly Clip[] clips;
         readonly bool cyclist;
         readonly float factor;
@@ -70,6 +72,7 @@ namespace Elista
         int previous;
         public Motion(Transform parent,Part m,SkinnedMeshRenderer smr)
         {
+            labels=m.names;
             clips=m.clips;cyclist=clips.Length==1;factor=1/m.scale.y;
             bones=new Transform[m.names.Length];
             for(int j=0;j<bones.Length;j++){
@@ -205,6 +208,23 @@ namespace Elista
         readonly Dictionary<string,Material> materials=new();
         readonly Shader shader=Resources.Load<Shader>("City");
         public readonly Material sky;
+        public Texture2D Atmosphere(bool afternoon)
+        {
+            return LoadJpeg(afternoon?"SkyDay":"SkyDusk");
+        }
+        public Texture2D LoadJpeg(string key)
+        {
+            if(maps.TryGetValue(key,out var tex))return tex;
+            var data=Resources.Load<TextAsset>(key);
+            tex=new Texture2D(2,2,TextureFormat.RGB24,true){name=key};
+            if(!tex.LoadImage(data.bytes,true))throw new InvalidDataException(key);
+            Resources.UnloadAsset(data);
+            tex.wrapModeU=TextureWrapMode.Repeat;
+            tex.wrapModeV=TextureWrapMode.Clamp;
+            tex.filterMode=FilterMode.Trilinear;
+            maps.Add(key,tex);
+            return tex;
+        }
         public Catalog()
         {
             using var r=Geo.Open("Models",803);
@@ -224,26 +244,35 @@ namespace Elista
                 maps[name]=image;
             }
             r.CheckEnd();
-            foreach(var g in parts.Values)foreach(var p in g)p.material=Mat(p.style,p.texture);
+            foreach(var group in parts){
+                bool accent=group.Key is "pagoda" or "drum" or "temple" or "gates" or "arch" or "chess" or "fence";
+                foreach(var p in group.Value)p.material=Mat(p.style,p.texture,accent);
+            }
             sky=new Material(Resources.Load<Shader>("SteppeSky"));
             sky.SetTexture("_Clouds",maps["sky"]);
+            Shader.SetGlobalTexture("_Noise",maps["sky"]);
+            LoadJpeg("Shop");
         }
         public Model Create(string id,Transform parent=null)=>new Model(id,parent,parts[id]);
-        public Material Mat(string surface,string map=null)
+        public Material Mat(string surface,string map=null,bool accent=false)
         {
             map??=maps.ContainsKey(surface)?surface:"";
             var key=string.IsNullOrEmpty(map)?surface:surface+"@"+map;
+            if(accent)key+="/illuminated";
             if(materials.TryGetValue(key,out var mat))return mat;
-            mat=new Material(shader){name=key,enableInstancing=surface=="leaves"||surface=="vehicle"||surface=="streetprop"};
+            mat=new Material(shader){name=key,enableInstancing=surface=="leaves"||surface=="vehicle"||surface=="streetprop"||surface=="wild"||surface=="meadow"};
             int code=surface switch{
                 "vehicle"=>13,"facade"=>1,"gold"=>2,"paint" or "metal"=>3,"leaves"=>4,
                 "glass"=>5,"lenses"=>12,"window"=>6,"lit" or "lamp"=>7,
-                "sign" or "brands" or "numbers"=>8,"ao"=>9,"pool"=>10,"stops" or "head"=>11,_=>0
+                "sign" or "brands" or "numbers"=>8,"ao"=>9,"pool"=>10,"stops" or "head"=>11,
+                "tile"=>14,"street"=>15,"grass"=>16,"water"=>17,"halo"=>19,"panorama"=>20,
+                "meadow"=>21,"interior"=>22,"basin"=>23,"spray"=>24,"roof"=>25,"sand"=>26,_=>0
             };
             mat.SetFloat("_Style",code);
+            mat.SetFloat("_Floodlit",accent?1:0);
             if(!string.IsNullOrEmpty(map))mat.SetTexture("_BaseMap",maps[map]);
             if(code==1)mat.SetTexture("_NightMap",maps["night"]);
-            if(code==9||code==10){
+            if(code==9||code==10||code==19||code==24){
                 mat.renderQueue=code==9?3000:3010;
                 mat.SetInt("_Src",(int)BlendMode.SrcAlpha);
                 mat.SetInt("_Dst",(int)(code==9?BlendMode.OneMinusSrcAlpha:BlendMode.One));

@@ -16,8 +16,8 @@ for(let o of orders){
  let points=route(depot,o,o.pace<70);o.distance=points.reduce((s,p,i)=>i?s+dist(p,points[i-1]):s,0)
 }
 export function deliveryScene(scene){
- const pickup=makeCourier(1),customer=makeRunner(5);
- const cyclist=makeCyclist(2),s=new Batch();s.shadow(0,0,.62,1.55,.47);cyclist.add(s.finish(false));scene.add(cyclist);
+ const pickup=makeCourier(1),customer=makeRunner(5);pickup.scale.setScalar(.954);
+ const cyclist=makeCyclist(2),s=new Batch();cyclist.scale.setScalar(.968);s.shadow(0,0,.62,1.55,.47);cyclist.add(s.finish(false));scene.add(cyclist);
  let travel=15,velocity=3.65;
  const way=[];
  // Paved circuit around the pagoda, with constant-speed rounded corners.

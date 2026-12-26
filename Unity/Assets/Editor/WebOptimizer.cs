@@ -20,7 +20,7 @@ namespace ElistaEditor
             var target=NamedBuildTarget.WebGL;
             PlayerSettings.productName="Элиста 08";
             PlayerSettings.companyName="Elista Open City";
-            PlayerSettings.bundleVersion="2.0.0";
+            PlayerSettings.bundleVersion="2.1.0";
             PlayerSettings.colorSpace=ColorSpace.Linear;
             PlayerSettings.runInBackground=false;
             PlayerSettings.SetIl2CppCodeGeneration(target,Il2CppCodeGeneration.OptimizeSize);

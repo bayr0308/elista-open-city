@@ -52,6 +52,12 @@ namespace Elista
             var list=district?city.districts:city.places;
             if(j<0||j>=list.Length)return;
             var t=list[j];Warp(t.start,t.yaw,district?0:j);
+            if(district&&j==5){
+                // The footpath by the water is car-free. Leave the car in
+                // the street on the west bank and start beside the pond.
+                ride=Ride.Walk;pos=t.center;yaw=-.308f;
+                ResetMotion();pitch=.041f;world.Stream(pos,true);PositionModels();PlaceCamera(0);
+            }
             Choose(j,district);Toast(t.name);
         }
         void ReturnToGate()
@@ -81,7 +87,7 @@ namespace Elista
             card.path=new float[(path.Count+extra)*2];int k=0;
             foreach(var p in path){card.path[k++]=p.x;card.path[k++]=p.y;}
             if(race)for(int j=gate+1;j<course.Length;j++){card.path[k++]=course[j].x;card.path[k++]=course[j].y;}
-            guide.Update(path,hasGoal,active!=null,Car,race,active!=null||card.kind=="nav"||race);
+            guide.Update(path,hasGoal&&!Flying,active!=null,Car,race,active!=null||card.kind=="nav"||race);
             Send("route",JsonUtility.ToJson(card));
         }
         int NearbyCafe()
@@ -93,6 +99,10 @@ namespace Elista
         {
             if(active!=null)return (goal-pos).sqrMagnitude<5.85f*5.85f?collected?3:2:0;
             if(race)return 0;
+            if(NearDucks)return 10;
+            if(CanFeed)return 8;
+            if(NearFlock)return 9;
+            if(Foot&&talkingTo!=null&&(talkingTo.current-pos).sqrMagnitude<14)return 7;
             if(Foot&&(city.places[0].center-pos).sqrMagnitude<15*15)return 1;
             if((pos-new Vector2(-7.2f,20.56f)).sqrMagnitude<5*5||NearbyCafe()>=0)return 4;
             if(Foot&&CarDistance<4.2f)return 5;
@@ -110,6 +120,10 @@ namespace Elista
                 case 4:ShowBoard(NearbyCafe());break;
                 case 5:SwitchRide(false);break;
                 case 6:SwitchRide(true);break;
+                case 7:Say(talkingTo,true);break;
+                case 8:Feed();break;
+                case 10:CallDucks();break;
+                case 9:Toast("Остановись рядом со стаей, чтобы насыпать зерно");break;
                 default:Toast("Подойди к метке на карте");break;
             }
         }

@@ -34,6 +34,10 @@ namespace Elista
             if(k.dKey.isPressed||k.rightArrowKey.isPressed)keys|=8;
             if(k.shiftKey.isPressed)keys|=16;
             if(k.spaceKey.isPressed)keys|=32;
+            if(k.qKey.isPressed||k.ctrlKey.isPressed)keys|=64;
+            if(k.jKey.wasPressedThisFrame)Do("fly");
+            if(k.oKey.wasPressedThisFrame)Do("orbit");
+            if(k.yKey.wasPressedThisFrame)Do("weather");
             if(k.bKey.wasPressedThisFrame)Do("bike");
             if(k.fKey.wasPressedThisFrame)Do("interact");
             if(k.eKey.wasPressedThisFrame)Do("action");
@@ -49,6 +53,12 @@ namespace Elista
         {
             if(!ready)return;
             GUI.Box(new Rect(15,15,373,117),"ЭЛИСТА    08   •   "+lastAddress);
+            if(Flying){
+                GUI.Label(new Rect(28,38,355,25),"Высота над улицей   "+RoundToInt(altitude)+" м");
+                GUI.Label(new Rect(28,61,355,25),"Пробел / Q   Высота     Shift   Быстрее");
+                GUI.Label(new Rect(28,86,355,25),"O   Облёт      J   Назад     E   Приземлиться");
+                return;
+            }
             GUI.Label(new Rect(28,38,355,25),(Bike?"Велосипед":Car?"Приора":"Пешком")+"    "+RoundToInt(Abs(speed)*3.6f)+" км/ч     Foodster  "+stats.cash+" ₽");
             GUI.Label(new Rect(28,61,355,25),card.name+(hasGoal?"    "+CeilToInt((pos-goal).magnitude)+" м":""));
             GUI.Label(new Rect(28,86,355,31),active!=null?(collected?"Доставить  •  "+CeilToInt(active.seconds-orderTime)+" с":"Забрать заказ")+"   E":"G  Заказы     B  Велосипед     F  Смена транспорта");

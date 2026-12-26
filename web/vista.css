@@ -1,0 +1,146 @@
+/* Compact travel controls on the sky, street caption and map on the ground. */
+#hud{--ink:#131d2be0;--frost:1px solid #ffffff2a}
+#hud .vignette{background:linear-gradient(180deg,#09101f48,transparent 17%,transparent 71%,#040c1642 86%,#030916ae),radial-gradient(ellipse at 50% 49%,transparent 59%,#060b172a)}
+#modes{position:absolute;display:flex;align-items:center;gap:3px;top:var(--pad);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:auto;background:var(--ink);border:var(--frost);box-shadow:0 6px 20px #02111f18;padding:4px;border-radius:14px}
+#modes button,#tools button{background:transparent;padding:0 11px;height:33px;font-size:.81rem;gap:7px;line-height:1;font-weight:800;border-radius:9px}
+#modes kbd{padding:0;min-width:0;color:#d7e2ebbd;font:700 .74rem Manrope;background:none;border:none}
+#modes svg{width:17px;height:17px}
+#modes button:hover,#tools button:hover{background:#ffffff1a;filter:none}
+#modes .selected,#modes .selected:hover{color:#1f272c;background:var(--accent)}
+#modes .selected kbd{color:#454135}
+#tools #flightToggle{display:none}
+#bystander{position:absolute;z-index:2;max-width:min(256px,60vw);padding:10px 15px;border-radius:17px;border:1px solid #2a253166;transform:translate(-50%,calc(-100% - 10px));background:#fffaf0f5;font-weight:800;font-size:.95rem;line-height:1.28;text-align:center;color:#241e24;box-shadow:0 4px 10px #02061733}
+#bystander:after{content:'';position:absolute;bottom:-8px;left:calc(50% - 5px);border:5px solid transparent;border-top:9px solid #fffaf0;border-bottom:0}
+#hud.flight #tasks,#hud.flight #tag,#hud.flight #turn,#hud.flight #context,#hud.flight #bystander{display:none}
+#hud.clean>*:not(#recoverHud){display:none!important}
+#recoverHud{position:absolute;top:0;right:0;width:44px;height:44px;opacity:0}
+#recoverHud:focus-visible,#recoverHud:hover{opacity:1;background:#0006}
+@media(min-width:721px) and (pointer:fine){
+ #hud{--pad:clamp(16px,1.58vw,33px);--radar:clamp(135px,min(12vw,18.75vh),205px)}
+ #brand{gap:7px;height:43px;top:var(--pad);filter:drop-shadow(0 1px 5px #0f173950)}
+ #brand strong{font-size:1.74rem}
+ #brand span{font-size:1.01rem;padding:1px 5px}
+ #brand svg{width:41px;height:35px}
+ #tools{gap:1px;padding:4px;border-radius:14px;background:var(--ink);border:var(--frost);box-shadow:0 6px 20px #02111f18}
+ #tools button,#tools #day,#tools #altitude{padding:0 9px;border:none;border-radius:9px;min-width:32px;font-size:.816rem;box-shadow:none;backdrop-filter:none;height:33px}
+ #tools .round{padding:0 7px}
+ #tools button svg{width:17px;height:17px}
+ #tools #day svg,#weather svg{color:#ffdc71}
+ #tools #altitude{display:none}
+ #tasks{top:calc(var(--pad) + 56px);gap:8px}
+ #tasks #objective{width:233px;padding:11px 14px;gap:6px;border-radius:13px;background:linear-gradient(100deg,#101926df,#101926bf);backdrop-filter:none}
+ .objtop{font-size:.677rem;letter-spacing:.067em}
+ #hud #count{font-size:.702rem}
+ #tasks .objrow strong{font-size:.93rem;letter-spacing:-.014em}
+ #hud.working #objective{width:306px;gap:7px}
+ #tasks .objrow small{font-size:.827rem}
+ #tasks #progress>i{height:2px}
+ #tasks #food{padding:6px 11px 6px 7px;gap:7px;min-height:36px;border-radius:11px;background:linear-gradient(120deg,#015f28eb,#063729db)}
+ #tasks #food b{font-size:.875rem}
+ #tasks #food i{width:23px;height:23px}
+ #tasks #food svg{width:16px;height:16px}
+ #tasks #food span{font-size:.778rem}
+ #tasks #food kbd{border:none;background:none;min-width:auto;padding:0 0 0 1px;color:#c5f8ca}
+ #radar{left:auto;right:var(--pad);bottom:var(--pad);border:1.5px solid #ffffffe0;box-shadow:0 4px 22px #091a2b80,0 0 0 4px #07142257}
+ #radar i{width:31px;height:31px;right:0;bottom:1px}
+ #north{width:20px;height:20px;font-size:.72rem}
+ #locale{position:absolute;left:var(--pad);bottom:calc(var(--pad) + 33px);max-width:49vw;display:grid;gap:5px;line-height:1.14;text-shadow:0 2px 6px #0b111caa}
+ #districtName{font-size:.71rem;font-weight:800;letter-spacing:.125em;text-transform:uppercase;opacity:.87}
+ #locale #street{position:static;display:block;font:800 clamp(1.43rem,1.75vw,2.1rem)/1.16 Manrope,Arial;letter-spacing:-.042em;max-width:100%;text-align:left}
+ #actions{display:flex;left:var(--pad);transform:none;justify-content:flex-start;gap:clamp(10px,1.14vw,23px);bottom:var(--pad)}
+ #actions button{display:inline-flex;font-weight:700;color:#e3eaf2;font-size:clamp(.689rem,.794vw,.811rem);gap:5px}
+ #actions button:hover{color:white;filter:none}
+ #actions button kbd{min-width:auto;font:800 .91em Manrope;letter-spacing:.005em;padding:1px 5px;background:#ffffff25;border:1px solid #ffffff47;border-radius:5px}
+ #actions button:hover kbd{background:var(--accent);color:#1c2330}
+ #hud #cluster,#hud #footmode{right:calc(var(--pad) + var(--radar) + 23px);bottom:var(--pad)}
+ #hud #cluster{width:110px;height:72px;font-family:Manrope,Arial;filter:drop-shadow(0 2px 6px #030c2266);background:none;display:flex;align-items:baseline;gap:5px;justify-content:flex-end}
+ #cluster #speed{position:static;font:700 2.45rem/.95 Oswald,Impact;transform:none;letter-spacing:-.04em}
+ #speedArc{display:none}
+ #cluster #unit{position:static;letter-spacing:.025em;font-size:.655rem;opacity:.9}
+ #cluster #dash{right:1px;left:auto;gap:10px;bottom:3px}
+ #cluster #gear{min-width:22px;border-radius:5px;font:800 .806rem Manrope;padding:0 5px;line-height:1.36}
+ #cluster #dash svg{width:18px;height:18px}
+ #hud #footmode{min-height:0;background:#1019269c;padding:8px 11px;border:var(--frost);gap:6px;font-size:.839rem;border-radius:12px}
+ #footmode strong{font-size:1.03rem}
+ #hud #footmode svg{height:19px;width:19px}
+ #hud #message{top:calc(var(--pad) + 62px);padding:9px 14px;font-size:.88rem}
+ #hud #turn{top:calc(var(--pad) + 62px);font-size:.875rem}
+ #hud #context{bottom:calc(var(--pad) + 62px);font-size:.935rem}
+}
+@media (min-width:721px) and (pointer:fine) and (max-width:1340px){
+ #weather span,#modes kbd{display:none}
+ #modes button{padding:0 9px}
+}
+@media (min-width:721px) and (pointer:fine) and (max-width:1130px){
+ #modes{left:47%}
+ #modes button{padding:0 8px;font-size:.754rem}
+ #modes button:not([data-action="orbit"]) svg,#weather span{display:none}
+ #tools #weather{display:none}
+ #tasks #objective{width:218px}
+ #hud #locale{max-width:42vw}
+}
+@media (min-width:721px) and (pointer:fine) and (max-width:948px){
+ #modes button svg{display:none}
+ #modes button[data-action="orbit"]{display:none}
+ #modes{left:46.5%}
+ #tools #day{font-size:.76rem;padding:0 6px}
+ #tools #sound{display:none}
+ #brand span{display:none}
+ #actions button[data-action="menu"]{display:none}
+ #hud #message,#hud #turn{top:30%}
+ #hud #locale{max-width:330px}
+ #hud #context{bottom:127px}
+}
+@media (pointer:coarse),(max-width:720px){
+ #districtName,#modes,#tools #weather{display:none}
+ #tools button,#tools #day,#tools #altitude{padding:0;background:#0d192bd9;min-width:39px;height:39px;border-radius:24px}
+ #tools #altitude,#tools #day{padding:0 11px}
+ #tools #flightToggle{display:flex}
+ #tools #flightToggle svg{color:#ffe28d;width:21px;height:21px}
+ #hud.flight #touch #touchJump,#touch #down,#touch #land{position:absolute;width:auto;height:42px;border-radius:26px;padding:0 14px;font-size:.88rem;bottom:calc(95px + env(safe-area-inset-bottom))}
+ #hud.flight #touch #touchJump{right:calc(92px + env(safe-area-inset-right))}
+ #hud #touch #down{right:calc(15px + env(safe-area-inset-right))}
+ #hud #touch #land{left:calc(16px + env(safe-area-inset-left))}
+ #hud.flight #radar{bottom:calc(176px + env(safe-area-inset-bottom))}
+ #hud.flight #street{bottom:calc(144px + env(safe-area-inset-bottom))}
+ #hud.flight #footmode{display:flex;right:calc(15px + env(safe-area-inset-right));bottom:calc(165px + env(safe-area-inset-bottom));font-size:.74rem;gap:5px;padding:6px 10px}
+ #hud.flight #footmode strong{font-size:1rem}
+ #hud #brand{gap:6px}
+ #hud #brand svg{width:31px}
+ #hud #brand strong{font-size:1.39rem}
+ #hud #brand span{font-size:.84rem}
+ #bystander{font-size:.798rem;padding:8px 10px}
+}
+@media(max-width:390px){#tools #sound{display:none}#hud #brand span{display:none}}
+@media(max-height:490px) and (pointer:coarse){
+ #hud.flight #radar{bottom:145px;width:86px;height:86px}
+ #hud.flight #footmode{bottom:141px}
+ #hud.flight #street{display:none}
+ #hud.flight #touch #touchJump,#touch #down,#touch #land{height:35px;bottom:80px}
+}
+
+#addressBox{margin:0 0 12px}
+#addressBox .lookup{display:flex;align-items:center;gap:8px;background:#0e1725bc;border:1px solid #ffffff21;border-radius:12px;padding:0 11px}
+#addressBox .lookup:focus-within{border-color:var(--accent)}
+#addressBox svg{width:18px;height:18px;color:#99aec5}
+#addressBox input{user-select:text;display:block;min-width:0;flex:1;background:none;outline:0;border:none;color:white;font:700 .88rem Manrope;padding:11px 0}
+#addressBox input::placeholder{color:#acbdcf}
+#query::-webkit-search-cancel-button{display:none}
+#matches{margin-top:7px;max-height:min(432px,54vh);overflow-y:auto;scrollbar-width:thin;touch-action:pan-y}
+#matches button,#emptyQuery{padding:9px 10px;display:flex;justify-content:flex-start;width:100%;border-radius:8px;text-align:left;gap:11px;font-size:.861rem}
+#matches button span{display:grid;font-weight:800;line-height:1.28;gap:2px}
+#matches button small{color:#bbcad5;font-weight:600;font-size:.76rem}
+#matches button:hover{background:#ffffff16}
+#matches button.on{background:#ffffff20}
+#matches button.on svg{color:#ffdc63}
+#matches p{padding:8px 4px;margin:0;color:#d1dfed}
+#addressBox #emptyQuery{padding:5px;width:auto}
+#addressBox.looking~*{display:none}
+#routeActions h2{overflow-wrap:anywhere}
+@media(any-pointer:coarse),(max-width:720px){
+ #addressBox input{font-size:16px;padding:8px 0}
+ #addressBox{margin-bottom:7px}
+ #matches{max-height:28dvh}
+ .mapbox:has(#query:focus){max-height:63dvh}
+}
+@media(max-height:550px){#addressBox{margin:0 0 5px}#addressBox input{padding:6px 0}}

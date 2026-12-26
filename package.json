@@ -1,12 +1,13 @@
 {
   "name": "elista-open-city",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "3D-игра по улицам Элисты",
   "scripts": {
     "build": "node tools/pack-web.cjs",
     "build:classic": "node build.cjs",
-    "bake": "node tools/bake.cjs",
+    "bake:sky": "node tools/clouds.cjs",
+    "bake": "node tools/bake.cjs && node tools/storefronts.cjs",
     "test": "node tools/check.mjs && node tools/check-unity.mjs",
     "test:release": "node tools/check-unity.mjs --release",
     "test:browser": "node tools/playtest.cjs",

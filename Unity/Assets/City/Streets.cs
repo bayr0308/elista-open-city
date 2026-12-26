@@ -90,6 +90,7 @@ namespace Elista
             flat.Tube(p.At(y+h-.674f),light.At(y+h+.115f),.074f,.052f,col);
             flat.Box(light,y+h+.125f,1.035f,.138f,.45f,ahead,col);
             lit.Box(light,y+h+.036f,.78f,.059f,.35f,ahead,RGB(0xffedb5),true);
+            Lantern(light.At(y+h-.036f),h*4.75f,h*.39f);
             var q=p+ahead*2.7f;
             var a=tangent*4.45f;var b=ahead*5.44f;
             pool.Quad(city.Pos(q-a-b,.068f),city.Pos(q+a-b,.068f),city.Pos(q+a+b,.068f),city.Pos(q-a+b,.068f),Vector3.up,RGB(0xffce73),new Vector4(0,0,1,1));

@@ -58,6 +58,8 @@ for(let a of e.concat(rel)){
    }
  }
 }
+// The shore is one multipolygon relation made from two separate ways.
+areas.push([1,...require('../src/kolonsky.json').edge]);
 let m={origin,box,names,roads,buildings,areas,fixtures,fences,shops};
 fs.writeFileSync('src/elista.json',JSON.stringify(m));
 console.log(roads.length,buildings.length,areas.length,names.length,JSON.stringify(m).length);

@@ -26,7 +26,7 @@ namespace Elista
         {
             var start=wall+normal*1.35f;
             float depth=shop?4.6f:3.3f;
-            ground.Strip(paving,wall+normal*(depth*.5f),normal,depth,width,-.062f,shop?0xf9ead9:0xe9e5e0,.218f);
+            Pave(wall+normal*(depth*.5f),normal,depth,width,-.062f,shop?0xf9ead9:0xe9e5e0,.218f);
             var apron=wall+normal*(depth-.6f);
             float best=67;
             Vector2 end=apron;
@@ -43,7 +43,7 @@ namespace Elista
             }
             if(best<67){
                 var path=end-apron;
-                ground.Strip(paving,(apron+end)*.5f,path.normalized,path.magnitude+.37f,shop?2.176f:1.69f,-.069f,0xe2ddd1,.219f);
+                Pave((apron+end)*.5f,path.normalized,path.magnitude+.37f,shop?2.176f:1.69f,-.069f,0xe2ddd1,.219f);
             }
             ao.Shadow(start,city.Y(start)-.022f,width*.61f,2.1f,-normal.Right(),.52f);
         }
@@ -108,6 +108,10 @@ namespace Elista
                 }
                 if(!close)continue;
                 if(len>.81f)BaseShadow(a,b,n);
+                if(len>=3.9f&&!blank&&!garage){
+                    WindowTrim(o,center,axis,len,baseY,storey,levels,count,style,first,shop,j==front);
+                    if(shop)ShopWindows(center,axis,baseY,len,storey,id);
+                }
                 if(len>5.5f)flat.Box(center,top+.074f,len+.24f,.18f,.31f,axis,RGB(0x817c76));
                 if(len>10&&levels>2){
                     Vector2 pipe=a+axis*.46f+n*.094f;
@@ -120,8 +124,10 @@ namespace Elista
                         walls.Face(c,city.Y(c)-.11f,axis,garage?Min(len-.13f,3.8f):1.624f,2.52f,RGB(0x97aaa7),Windows(0,garage?15:10));
                         if(shop){
                             Footpath(center,n,Min(7.1f,len-.33f),false);
+                            Pave(center+n*1.72f,axis,len+.72f,3.951f,-.065f,0xf6e2cd,.215f);
                             float span=Min(6.7f,len-.375f);
                             flat.Box(center+n*.245f,baseY+2.691f,span,.297f,.621f,axis,RGB(0x465b56),true);
+                            Lantern((center+n*1.74f).At(baseY+2.72f),13,0);
                             if(o.shop)signs.Face(center+n*.573f,baseY+2.414f,axis,span,.771f,RGB(0xffffff),o.sign);
                             else brands.Face(center+n*.58f,baseY+2.422f,axis,span,.758f,RGB(0xffffff),Banner(11+rnd.Pick(5)));
                         }
@@ -161,6 +167,7 @@ namespace Elista
                     }
                 }
             }
+            var alignment=front<0?Vector2.right:(p[front]-p[(front+p.Length-1)%p.Length]).normalized;
             if(home&&p.Length<=8&&o.Contains(o.mid)){
                 Vector2 ridge=o.mid;
                 var peak=ridge.At(top+Clamp(Sqrt(Abs(o.area))*.176f,1.06f,2.71f));
@@ -168,17 +175,14 @@ namespace Elista
                     var a=Vector2.LerpUnclamped(ridge,p[j],1.054f).At(top);
                     var b=Vector2.LerpUnclamped(ridge,p[k],1.054f).At(top);
                     Vector3 n=Vector3.Cross(a-peak,b-peak).normalized;
-                    flat.Tri(peak,a,b,n.y<0?-n:n,RGB(roof));
+                    Roof(peak,a,b,n.y<0?-n:n,roof,(p[j]-p[k]).normalized,true,close);
                 }
                 if(close)flat.Box(ridge+Vector2.right,peak.y-.119f,.72f,1.313f,.68f,Vector2.right,RGB(0x9b7664));
             }else{
                 var indices=o.indices;
                 for(int j=0;j<indices.Length;j+=3)
-                    flat.Tri(p[indices[j]].At(top),p[indices[j+1]].At(top),p[indices[j+2]].At(top),Vector3.up,RGB(roof));
-                if(close&&levels>3&&o.Contains(o.mid)){
-                    flat.Box(o.mid,top+.699f,4.6f,1.4f,2.47f,Vector2.right,RGB(0xb7ad9a));
-                    if(levels>4)flat.Tube(o.mid.At(top+1),o.mid.At(top+5.25f),.052f,.025f,RGB(0x42484d));
-                }
+                    Roof(p[indices[j]].At(top),p[indices[j+1]].At(top),p[indices[j+2]].At(top),Vector3.up,roof,alignment,false,close);
+                if(close)Ventilation(o,alignment,top,levels);
             }
             if(o.door>=0&&close){
                 Stop s=city.stops[o.door];
@@ -191,12 +195,15 @@ namespace Elista
                 Footpath(at,s.normal,shop?8.21f:3.5f,shop);
                 var light=at+s.normal*.562f+ax*(shop?3.46f:1.36f);
                 lit.Box(light,y+2.012f,.167f,.32f,.11f,ax,RGB(0xffedb5),true);
+                Lantern(light.At(y+2.012f),shop?8:6,1.3f);
+                if(shop)Lantern((at+s.normal*1.18f).At(y+2.684f),16,0);
                 var center=at+s.normal*1.69f;
                 var side=ax*(shop?5.8f:3.59f);
                 var radius=s.normal*3.79f;
                 pool.Quad(city.Pos(center-side-radius,.035f),city.Pos(center+side-radius,.035f),
                     city.Pos(center+side+radius,.035f),city.Pos(center-side+radius,.035f),Vector3.up,RGB(0xffbd63),new Vector4(0,0,1,1));
                 if(shop){
+                    CafeWindows(s,at,ax,y);
                     brands.Face(at+s.normal*.599f,y+2.91f,ax,6.51f,.592f,RGB(0xffffff),Banner(s.index));
                     ao.Shadow(at+s.normal*.58f,y+.025f,4,1.96f,ax,.39f);
                     for(int e=-1;e<=1;e+=2){
@@ -204,7 +211,7 @@ namespace Elista
                         if(!city.Clear(table,1.68f)||ResolveObstacles(ref table,1.51f))continue;
                         var r=city.Near(table,out var corner,true);
                         if(r!=null&&(corner-table).magnitude<r.width*.5f+1.35f)continue;
-                        ground.Strip(paving,table,ax,3.41f,4.244f,-.064f,0xf5e2c6,.179f);
+                        Pave(table,ax,3.41f,4.244f,-.064f,0xf5e2c6,.179f);
                         PlaceItem(2,table,s.normal,-.053f,.51f,0);
                         tile.blocks.Add(new Obstacle(table,.44f,ax,.88f,true));
                     }

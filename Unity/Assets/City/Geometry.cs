@@ -26,10 +26,10 @@ namespace Elista
             m.SetTriangles(faces,0,true);
             m.UploadMeshData(!keep);
         }
-        public Mesh Spawn(Transform root,string label)
+        public Mesh Spawn(Transform root,string label,int layer=0)
         {
             if(pos.Count==0)return null;
-            var t=Parent(label,root);
+            var t=Parent(label,root);t.gameObject.layer=layer;
             var mesh=new Mesh{name=label};
             Make(mesh);
             t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
