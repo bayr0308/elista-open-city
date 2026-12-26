@@ -12,7 +12,7 @@ const fonts=[['manrope',600],['manrope',800],['oswald',700]].flatMap(([family,w]
   return read(path.join(dir,locale+'-'+w+'.css')).replace(/url\(\.\/files\/([^)]*)\)/g,(_,file)=>'url(data:font/woff2;base64,'+fs.readFileSync(path.join(dir,'files',file)).toString('base64')+')');
  })).join('\n');
 const code=buildSync({entryPoints:[path.resolve(__dirname,'src/main.js')],target:'es2020',bundle:true,format:'iife',minify:!qa,legalComments:'inline',write:false,define:{__TEST__:qa?'true':'false'}}).outputFiles[0].text;
-const licenses='Map data © OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright\n\n'+[
+const licenses=JSON.parse(read('src/elevation.json')).license+'\nhttps://copernicus-dem-30m.s3.amazonaws.com/readme.html\n\nMap data © OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright\n\n'+[
  ['Three.js',path.join(lib('three'),'../LICENSE')],['Manrope',path.join(fontPath('manrope'),'LICENSE')],['Oswald',path.join(fontPath('oswald'),'LICENSE')]].map(([name,f])=>name+'\n'+read(f)).join('\n\n');
 const html=read('src/page.html').replace('/*STYLE*/',()=>fonts+read('src/style.css')).replace('/*GAME*/',()=>code.replace(/<\/script/gi,'<\\/script')).replace('</body>',()=>'<!--\n'+licenses.replaceAll('-->','-- >')+'\n-->\n</body>');
 fs.mkdirSync(output,{recursive:true});

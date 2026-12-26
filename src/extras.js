@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {height,incline} from './terrain.js';
 import {dist,places,roadName} from './geo.js';
 export function guidance(scene){
  const g=new T.BufferGeometry();
@@ -8,7 +9,7 @@ export function guidance(scene){
  const arrows=new T.InstancedMesh(g,material,12),o=new T.Object3D();
  arrows.frustumCulled=false;arrows.renderOrder=2;arrows.count=0;scene.add(arrows);
  return {arrows,update(state){
-  arrows.count=0;
+  arrows.count=0;material.color.setHex(state.job?0x4fea89:0xffdc47);
   if(!state.goal||state.race||dist(state.player,state.goal)<67)return;
   let points=state.path,step=state.drive?13:7,next=step*.8;
   o.scale.setScalar(state.drive?1:.6);
@@ -16,7 +17,7 @@ export function guidance(scene){
    let p=points[i-1],q=points[i],len=dist(p,q);if(len<.08)continue;
    o.rotation.y=Math.atan2(p.x-q.x,p.z-q.z);
    while(next<len&&arrows.count<12){
-    let t=next/len;o.position.set(p.x+(q.x-p.x)*t,.017,p.z+(q.z-p.z)*t);o.updateMatrix();
+    let t=next/len;o.position.set(p.x+(q.x-p.x)*t,0,p.z+(q.z-p.z)*t);const {x,z}=o.position;o.position.y=height(x,z)+.041;let [ti,ba]=incline(x,z,o.rotation.y);o.rotation.set(ti,o.rotation.y,ba,'YXZ');o.updateMatrix();
     arrows.setMatrixAt(arrows.count++,o.matrix);next+=step
    }
    next-=len

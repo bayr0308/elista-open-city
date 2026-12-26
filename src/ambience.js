@@ -1,7 +1,9 @@
 import * as T from 'three';
+import {height,incline} from './terrain.js';
 import {random,roadIndex,clamp,dist,delta,penetration,places,TAU} from './geo.js';
 import {Batch} from './art.js';
 import {makeRunner} from './runner.js';
+import {makeCourier,makeCyclist} from './courier.js';
 export function soundFX(){
  let ac,master,engine,low,high,tire,wind,beat=0;
  function tone(hz,vol,type='sine',bus=master){
@@ -72,18 +74,19 @@ const white=0xeeeae1;
 export function life(scene){
  const rng=random(3747),actors=[];
  const paints=[0x912921,0xbec5ce,0x354359,0xe9e9ee,0x2e4140,0x5d6377,0xbdb7a1,0x1a232f];
- for(let i=0;i<22;i++){
-  let walk=i<12,obj=walk?makeRunner(1+i%6):littleCar(paints[i%paints.length]);
-  if(walk){let s=new Batch();s.shadow(0,0,.68,.53,.42);obj.add(s.finish(false))}
+ for(let i=0;i<27;i++){
+  let courier=i>=22,bike=courier&&i%2===0,walk=i<12||courier;
+  let obj=courier?(bike?makeCyclist(1+i%3):makeCourier(1+i%3)):walk?makeRunner(1+i%6):littleCar(paints[i%paints.length]);
+  if(walk){let s=new Batch();s.shadow(0,0,.68,bike?1.32:.53,.42);obj.add(s.finish(false))}
   scene.add(obj);obj.visible=false;
-  actors.push({walk,obj,speed:walk?.87+rng()*.57:7.7+rng()*6,r:null,yaw:0,retry:0})
+  actors.push({walk,bike,courier,obj,speed:bike?3.7+rng()*.85:courier?1.54+rng()*.31:walk?.87+rng()*.57:7.7+rng()*6,r:null,yaw:0,retry:0})
  }
  let near=[],last={x:1e6,z:0},timer=0;
  function reset(o,p){
   o.obj.visible=false;o.r=null;
   for(let i=0;i<24;i++){
    let list=o.walk?near[0]:near[1],r=list[Math.floor(rng()*list.length)];
-   if(!r)break;
+   if(!r)break;if(o.bike&&r.kind===11)continue;
    let t=rng()*r.len,sign=rng()<.5?1:-1;
    let x=r.a.x+r.dx*t,z=r.a.z+r.dz*t,d=Math.hypot(x-p.x,z-p.z);
    if(d<(timer<.5?14:o.walk?52:85)||d>(o.walk?112:206)||penetration(x,z,1)||actors.some(a=>a.r&&Math.hypot(a.obj.position.x-x,a.obj.position.z-z)<(o.walk?4:14)))continue;
@@ -110,7 +113,7 @@ export function life(scene){
    if(o.t<0||o.t>r.len){
     let end=o.sign===1?r.b:r.a,best=null,val=-5;
     for(let [n,e] of end.links){
-     if(e===r||e.walk!==o.walk||!e.walk&&e.kind>=5)continue;
+     if(e===r||o.bike&&e.kind===11||e.walk!==o.walk||!e.walk&&e.kind>=5)continue;
      let side=e.a===end?1:-1,d=(r.dx*e.dx+r.dz*e.dz)*o.sign*side+rng()*.37;
      if(d>val){val=d;best=e}
     }
@@ -120,7 +123,7 @@ export function life(scene){
    let off=o.sign*(o.walk?.31:Math.min(r.w*.25,3.3));
    let x=r.a.x+r.dx*o.t-r.dz*off,z=r.a.z+r.dz*o.t+r.dx*off;
    if(o.walk&&(penetration(x,z,.2)||dist({x,z},p)<1.23)){o.sign*=-1;o.t=clamp(o.t+o.sign*.42,0,r.len);continue}
-   obj.position.set(x,0,z);let a=Math.atan2(-r.dx*o.sign,-r.dz*o.sign);o.yaw+=delta(o.yaw,a)*Math.min(1,dt*11);obj.rotation.y=o.yaw;
+   obj.position.set(x,height(x,z)-(o.walk?.047:.018),z);let a=Math.atan2(-r.dx*o.sign,-r.dz*o.sign);o.yaw+=delta(o.yaw,a)*Math.min(1,dt*11);obj.rotation.y=o.yaw;if(!o.walk||o.bike){let [ti,ba]=incline(x,z,o.yaw);obj.rotation.set(ti,o.yaw,ba,'YXZ')}
    if(o.walk)obj.userData.step(dt,speed,false)
   }
  }

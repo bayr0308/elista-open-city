@@ -1,0 +1,10 @@
+[out:json][timeout:100][bbox:46.262,44.165,46.365,44.385];
+(rel[building];
+way['building:part'];
+way[barrier~'^(wall|fence|hedge|city_wall)$'];
+node[highway~'^(traffic_signals|crossing|bus_stop)$'];
+node[natural=tree];
+nwr[amenity~'^(cafe|restaurant|fast_food|bank|pharmacy|school|clinic|cinema)$'];
+nwr[shop~'^(supermarket|convenience|bakery|mall|florist)$'];
+);
+out geom;

@@ -1,4 +1,5 @@
-import {places,roads,areas,buildings,roadIndex,buildIndex,names,clamp,dist,TAU,box} from './geo.js';
+import {reliefMap,height,datum} from './terrain.js';
+import {places,districts,roads,areas,buildings,roadIndex,buildIndex,names,clamp,dist,TAU,box} from './geo.js';
 export const $=id=>document.getElementById(id);
 export const ico=id=>'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>';
 export const meter=d=>d<999?Math.round(d)+' м':(d/1000).toFixed(1).replace('.',',')+' км';
@@ -15,9 +16,10 @@ function arrow(c,x,y,angle,size){
 }
 const mini=$('mini').getContext('2d'),big=$('bigmap').getContext('2d');
 const accent='#ffda46';
-let miniHash='';
+let miniHash='',terrain;
 function drawMap(c,w,h,pos,k,yaw,state,small=false){
  const {player,car,drive,path,goal,visited,selected,race}=state;
+ let wards=!small&&state.wards,pins=wards?districts:places;
  let mx=small?w*.5:innerWidth<=720?w*.5:w*.5+157,my=small?h*.5:innerWidth<=720?h*.33:h*.5;
  let radius=Math.hypot(w*.5+Math.abs(mx-w*.5),h*.5+Math.abs(my-h*.5))/k+120;
  let list=radius>1200?roads:roadIndex.near(pos.x,pos.z,radius);
@@ -27,6 +29,12 @@ function drawMap(c,w,h,pos,k,yaw,state,small=false){
  const poly=p=>{c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath()};
  if(!small){
   c.fillStyle='#253445';c.fillRect(box[0],box[1],box[2]-box[0],box[3]-box[1]);
+  if(state.relief){
+   terrain??=reliefMap();
+   c.save();c.beginPath();c.rect(box[0],box[1],box[2]-box[0],box[3]-box[1]);c.clip();
+   c.drawImage(terrain.c,terrain.x,terrain.z,terrain.w,terrain.h);c.restore();
+   c.globalAlpha=.54
+  }
   c.lineWidth=1/k;c.strokeStyle='#ffffff08';c.beginPath();
   let grid=2**Math.ceil(Math.log2(52/k));
   for(let n=-10000;n<=10000;n+=grid){c.moveTo(-10000,n);c.lineTo(10000,n);c.moveTo(n,-10000);c.lineTo(n,10000)}
@@ -50,16 +58,27 @@ function drawMap(c,w,h,pos,k,yaw,state,small=false){
   c.strokeStyle=(small?['#627680','#a2afbb','#c1ccd3','#e6e9e9']:['#465f6e','#677d91','#92a2b3','#c1cdd7'])[n];
   c.lineWidth=Math.max((small?[1.2,3.8,5,7.8]:[.75,1,1.8,2.7])[n]/k,[1.5,4.7,7,10][n]);c.stroke()
  }
+ c.globalAlpha=1;
+ const active=state.job?'#61f59d':accent;
  if(path.length>1){
-  stroke(c,path,'#564019',7/k);stroke(c,path,accent,4.4/k)
+  stroke(c,path,state.job?'#145032':'#564019',7/k);stroke(c,path,active,4.4/k)
  }
  c.restore();c.lineJoin='round';
+ if(!small&&state.relief&&k<=.28){
+  c.font='800 12px Manrope';c.textAlign='center';c.textBaseline='middle';
+  let space=2**Math.ceil(Math.log2(85/k));
+  for(let u=Math.max(box[0],Math.floor((pos.x-radius)/space)*space);u<Math.min(box[2],pos.x+radius);u+=space)
+   for(let v=Math.max(box[1],Math.floor((pos.z-radius)/space)*space);v<Math.min(box[3],pos.z+radius);v+=space){
+    let [x,y]=toXY(u,v);if(pins.some(p=>dist(p,{x:u,z:v})*k<90)||x<24||x>w-24||y<28||y>h-33||x>w-232&&y<278||x>w-266&&y>h-84||w>720&&x<355)continue;
+    let s=Math.round(height(u,v)+datum)+' м';c.fillStyle='#fffcde';c.strokeStyle='#162b37bf';c.lineWidth=3.4;c.strokeText(s,x,y);c.fillText(s,x,y)
+   }
+ }
  if(!small&&k>.19){
   let used=[],seen=new Set;c.font='700 12px Manrope';c.textAlign='center';c.textBaseline='middle';
   for(let r of list){
    if(r.kind>3||r.len<36||!r.n||seen.has(r.n))continue;
    let [x,y]=toXY(r.x,r.z);if(x<70||y<30||x>w-60||y>h-35||used.some(p=>Math.hypot(x-p[0],y-p[1])<148))continue;
-   if(places.some(p=>{let [a,b]=toXY(p.x,p.z);return Math.hypot(x-a,y-b)<86}))continue;
+   if(pins.some(p=>{let [a,b]=toXY(p.x,p.z);return Math.hypot(x-a,y-b)<86}))continue;
    used.push([x,y]);seen.add(r.n);
    c.save();c.translate(x,y);let a=Math.atan2(r.dz,r.dx);if(Math.cos(a)<0)a+=Math.PI;
    c.rotate(a);c.lineWidth=3.5;c.strokeStyle='#223345';c.fillStyle='#d5e0ef';
@@ -67,12 +86,12 @@ function drawMap(c,w,h,pos,k,yaw,state,small=false){
   }
  }
  c.font='800 14px Manrope';c.textBaseline='middle';c.textAlign='center';
- for(let i=places.length-1;i>=0;i--){
-  let p=places[i],[x,y]=toXY(p.x,p.z);
+ for(let i=pins.length-1;i>=0;i--){
+  let p=pins[i],[x,y]=toXY(p.x,p.z);
   if(small){
    if(!race&&goal?.site!==i)dot(c,x,y,4.8,visited.includes(i)?'#6ae4b7':'#f8f6df');
   }else{
-   let on=selected===i,done=visited.includes(i),col=on?accent:done?'#5aeabe':'#fff';
+   let on=selected===i,done=!wards&&visited.includes(i),col=on?accent:done?'#5aeabe':'#fff';
    if(on)dot(c,x,y,24,'#ffde4733',accent,1.3);
    dot(c,x,y,on?16:13,col);c.fillStyle='#1b2b3e';c.fillText(i+1,x,y+.5);
    if(k>.53||on||i>2&&k>.11){
@@ -80,12 +99,12 @@ function drawMap(c,w,h,pos,k,yaw,state,small=false){
    }
   }
  }
- if(goal&&(small||goal.site===undefined)){
+ if(goal&&(small||goal.site===undefined&&!(wards&&goal.ward!==undefined)||!small&&wards&&goal.site!==undefined)){
   let [x,y]=toXY(goal.x,goal.z);
   if(small){
    let d=Math.hypot(x-mx,y-my);if(d>w*.439){x=mx+(x-mx)*w*.439/d;y=my+(y-my)*w*.439/d}
   }
-  dot(c,x,y,small?8:11,accent,'#172436',2);dot(c,x,y,small?3:4,'#1d283b','',0)
+  dot(c,x,y,small?8:11,active,'#172436',2);dot(c,x,y,small?3:4,'#1d283b','',0)
  }
  if(!drive){
   let [x,y]=toXY(car.x,car.z);if(dist(player,car)*k>14){
@@ -110,6 +129,7 @@ export function atlas(state,onPick){
   w=innerWidth;h=innerHeight;let pr=Math.min(2,devicePixelRatio);
   if(big.canvas.width!==Math.round(w*pr)||big.canvas.height!==Math.round(h*pr)){big.canvas.width=Math.round(w*pr);big.canvas.height=Math.round(h*pr)}
   big.setTransform(pr,0,0,pr,0,0);
+  $('legend').hidden=!state.relief;$('terrainSwitch').classList.toggle('on',state.relief);$('terrainSwitch').setAttribute('aria-pressed',String(state.relief));
   drawMap(big,w,h,pos,k,0,state);
   let length=[10,20,50,100,200,500,1000,2000,5000].find(x=>x*k>=64);
   $('scale').textContent=meter(length);$('scale').style.width=(length*k)+'px'
@@ -124,7 +144,7 @@ export function atlas(state,onPick){
  big.canvas.onpointerup=e=>{
   if(pan&&Math.hypot(e.clientX-pan[0],e.clientY-pan[1])<6){
    let p=coords(e.clientX,e.clientY),idx=-1,d=24;
-   places.forEach((v,i)=>{let l=dist(v,p)*k;if(l<d){d=l;idx=i}});
+   (state.wards?districts:places).forEach((v,i)=>{let l=dist(v,p)*k;if(l<d){d=l;idx=i}});
    if(idx>=0)onPick(idx);else onPick(-1,{x:clamp(p.x,box[0]+8,box[2]-8),z:clamp(p.z,box[1]+8,box[3]-8)})
   }
   pan=null

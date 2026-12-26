@@ -892,3 +892,47 @@ function chess() {
   }
   return m.finish('Дворец шахмат');
 }
+
+// Gate of the Central Khurul. Four pillars leave the centre open, with two
+// lower roofs above the side passages and a wheel on the main ridge.
+export function templePortal(){
+ const m=new Workshop();
+ for(let side of SIGNS){
+  for(let i=0;i<2;i++){
+   let x=side*(i?8.2:4.45),tall=i?4.52:6.14;
+   m.block(x,.28,0,1.21,.88,1.19,0xc3b7ab);
+   m.block(x,.75,0,1.26,.13,1.25,IVORY);
+   pillar(m,x,0,.78,tall-.7,i?.326:.438,RED);
+   m.block(x,tall-.08,0,i?1.13:1.55,.37,1.34,WINE);
+   m.block(x,tall+.12,0,i?1.29:1.74,.092,1.5,GOLD);
+   m.boxes.push([x,0,1.18,1.19])
+  }
+  m.at(side*6.39,0,0,0,()=>{
+   m.block(0,4.2,0,3.8,.56,1.26,RED);
+   m.block(0,4.34,0,4.2,.12,1.52,BLUE);
+   for(let k=-2;k<=2;k++)motif(m,k*.67,4.16,.65,.209,PALE);
+   roof(m,4.57,5.1,3.2,1.23,{ridge:true,lift:.48,trim:.235,ribs:14,base:JADE,tile:GLAZE,tile2:GOLD})
+  })
+ }
+ m.block(0,5.82,0,9.43,.95,1.75,RED);
+ m.block(0,5.82,0,8.48,.63,1.79,BLUE);
+ for(let y of [5.36,6.21])m.block(0,y,0,9.9,.127,2,GOLD);
+ for(let side of SIGNS)m.at(0,0,0,side===1?0:PI,()=>{
+  for(let i=-5;i<=5;i++)motif(m,i*.726,5.82,.9,.312,i%2?PALE:GOLD);
+  for(let x of [-3.6,3.6]){
+   m.bead(x,5.15,.84,.285,RED,9,.334);
+   m.disk(x,4.83,.84,.243,.07,GOLD,8);m.disk(x,4.59,.84,.029,.25,GOLD,5)
+  }
+ });
+ roof(m,6.37,12.25,4.27,1.765,{ridge:true,lift:.74,trim:.291,ribs:28,base:JADE,tile:GLAZE,tile2:GOLD});
+ m.block(0,8.32,0,2.1,.19,.53,BRONZE);
+ medallion(m,0,9.07,.01,.782);m.at(0,9.07,0,PI,()=>medallion(m,0,0,.01,.782));
+ for(let side of SIGNS){
+  let x=side*1.65;
+  m.bead(x,8.571,0,.36,GOLD,8,.192);
+  m.rod([x,8.5,0],[side*1.26,8.91,0],.118,GOLD,7,.082);
+  m.bead(side*1.24,8.91,0,.156,PALE,7,.11);
+  m.rod([side*1.31,8.92,0],[side*1.47,9.2,0],.062,GOLD,5,.008)
+ }
+ return m.finish('Южный вход в Центральный хурул')
+}

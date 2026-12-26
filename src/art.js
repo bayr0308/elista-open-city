@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {makeWalls,signage} from './facades.js';
+import {height,STEP,post,drape} from './terrain.js';
 import {random,clamp,TAU} from './geo.js';
 export function canvas(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
@@ -31,47 +33,31 @@ export const turf=canvas(512,512,(c,w,h)=>{
  for(let i=0;i<25000;i++){c.fillStyle=i%2?'#f4ec814a':'#445b2832';c.fillRect(r()*w,r()*h,1+r()*1.7,r()*6)}
  noise(c,w,h,27)
 });
-function facadeTex(night){
- return canvas(2048,1024,(c,w,h)=>{
- const r=random(311);
- for(let f=0;f<8;f++)for(let i=0;i<16;i++){
-  let x=i*128,y=f*128;
-  c.fillStyle=f===6?'#ead6bf':'#f3f1e9';c.fillRect(x,y,128,128);
-  if(f===2||f===6){
-   for(let j=0;j<16;j++)for(let k=-1;k<5;k++){c.fillStyle='rgba(121,85,58,'+(r()*.11)+')';c.fillRect(x+k*26+(j%2)*13,y+j*8,25,7)}
-  }
-  c.fillStyle='#624b3b40';c.fillRect(x,y,128,1);if(f===1||f===3)c.fillRect(x,y,1,128);
-  let u=f===5?7:f===4?15:f===7?31:24,v=f===5?14:f===7?38:29,a=128-u*2,b=f===5?98:67;
-  if(f===0&&i%5===1)continue;
-  c.fillStyle='#594d4859';c.fillRect(x+u-2,y+v-2,a+7,b+8);
-  c.fillStyle='#fffcf0';c.fillRect(x+u-3,y+v-3,a+6,b+6);
-  let g=c.createLinearGradient(0,y+v,0,y+v+b);
-  let lit=night&&r()>.54;
-  let tone=r();g.addColorStop(0,lit?'#fff5cd':tone>.6?'#a1bdcb':tone>.33?'#829db0':'#576e83');g.addColorStop(.58,lit?'#ffcd72':tone>.6?'#6992aa':'#445e71');g.addColorStop(1,lit?'#ed9f4b':'#354557');
-  c.fillStyle=g;c.fillRect(x+u,y+v,a,b);
-  if(r()<.7){c.fillStyle='#efe5d95a';c.fillRect(x+u+2,y+v+1,r()*a*.38+4,b-3)}
-  c.fillStyle='#1b263765';c.fillRect(x+u,y+v,a,6);c.fillRect(x+u,y+v,4,b);
-  c.fillStyle='#e3e3d9';let cnt=f===4||f===5?3:2;
-  for(let j=1;j<cnt;j++)c.fillRect(x+u+j*a/cnt-1,y+v,3,b);
-  if(f!==7)c.fillRect(x+u,y+v+b*.3,a,2);
-  c.fillStyle='#4f494d82';c.fillRect(x+u-4,y+v+b+3,a+11,5);c.fillStyle='#fff9ee';c.fillRect(x+u-5,y+v+b+1,a+10,4);
-  if(f===4||f===7){c.fillStyle='#bab1a0';c.fillRect(x,y+124,128,3);c.fillStyle='#fffdee';c.fillRect(x,y+121,128,3)}
- }
- noise(c,w,h,9)
- })
-}
-const signs=['ПРОДУКТЫ','ЭЛИСТА','АПТЕКА  +','КОФЕ','ЦВЕТЫ','КНИГИ','КАЛМЫКИЯ','ПЕКАРНЯ','МАРКЕТ','СТЕПЬ','КАФЕ','УРАЛАН','08   АВТО','ПОЧТА','МАГАЗИН','ЧАЙНАЯ'];
-const signsTex=canvas(1024,1024,(c,w,h)=>{
- for(let i=0;i<16;i++){
-  let x=i%2*512,y=Math.floor(i/2)*128;
-  c.fillStyle=['#c83b30','#164e68','#09825b','#623528','#965589','#ac3730','#1675a3','#b85d23'][i%8];c.fillRect(x,y,512,128);
-  c.font='900 65px Arial';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff9de';c.fillText(signs[i],x+256,y+67,460)
- }
-});
-const facade=facadeTex(false);
-let facadeDark;
+const {day:facade,lit:litWindows}=makeWalls(canvas,noise);
+const signsTex=signage(canvas);
 const lam=(map=null,extra={})=>new T.MeshLambertMaterial({vertexColors:true,map,...extra});
 export const mats={facade:lam(facade),flat:lam(),street:lam(asphalt),tile:lam(pave),grass:lam(turf),sign:lam(signsTex),lit:new T.MeshBasicMaterial({vertexColors:true}),decal:lam(null,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),ao:new T.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3})};
+mats.bush=lam(canvas(256,256,(c,w,h)=>{
+ c.fillStyle='#8c917b';c.fillRect(0,0,w,h);
+ let r=random(311);
+ for(let j=0;j<3200;j++){
+  c.fillStyle=['#363726','#b9ce91','#b6c09d','#c1ccad','#c5c6b7','#e7e7bf','#b9cbb6','#eef4bd','#e9eee7'][j%9];
+  c.beginPath();c.ellipse(r()*w,r()*h,2.5+r()*2,4+r()*4,TAU*r(),0,TAU);c.fill()
+ }
+ noise(c,w,h,7)
+}));
+export const signalTime={value:0};
+mats.lamps=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+mats.lamps.onBeforeCompile=s=>{
+ s.uniforms.phase=signalTime;
+ s.fragmentShader='uniform float phase;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+ #include <color_fragment>
+ float t=mod(phase, 28.0);
+ float id=diffuseColor.g>.75 ? 2. : diffuseColor.g>.27 ? 1. : 0.;
+ float activeLamp=t<12.?2.:t<14.?1.:t<26.?0.:1.;
+ diffuseColor.rgb*=abs(activeLamp-id)<.1?1.32:.048;
+ `)
+};
 export const clipRange={value:5};
 for(let m of [mats.flat,mats.facade,mats.sign]){
  m.onBeforeCompile=shader=>{
@@ -87,11 +73,16 @@ for(let m of [mats.flat,mats.facade,mats.sign]){
  }
 }
 export function nightMats(on){
- if(on&&!facadeDark)facadeDark=facadeTex(true);
- mats.facade.map=on?facadeDark:facade;
- mats.facade.emissive.setScalar(on?.38:0);mats.facade.emissiveMap=on?facadeDark:null;mats.facade.needsUpdate=true;
- mats.sign.emissive.setScalar(on?.7:0);mats.sign.emissiveMap=on?signsTex:null;mats.sign.needsUpdate=true
+ mats.pool.visible=on;
+ mats.facade.emissive.setScalar(on?1.12:0);mats.facade.emissiveMap=litWindows;mats.facade.needsUpdate=true;
+ mats.sign.emissive.setScalar(on?.48:0);mats.sign.emissiveMap=on?signsTex:null;mats.sign.needsUpdate=true
 }
+const aura=canvas(128,128,c=>{
+ let g=c.createRadialGradient(64,64,0,64,64,64);
+ g.addColorStop(0,'#ffe7b494');g.addColorStop(.31,'#ffdea75d');g.addColorStop(.72,'#e5b4671f');g.addColorStop(1,'#ffbd5200');
+ c.fillStyle=g;c.fillRect(0,0,128,128)
+});
+mats.pool=new T.MeshBasicMaterial({map:aura,vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 const colorCache=new Map();
 export function rgb(x){
  if(typeof x!=='number'&&typeof x!=='string')return x;
@@ -100,30 +91,50 @@ export function rgb(x){
 }
 export function tint(x,amt){return rgb(x).map(a=>a*amt)}
 export class Batch {
- constructor(){this.b={}}
+ constructor(terrain=false){this.b={};this.terrain=terrain;this.base=0;this.clip=null;this.grove=[]}
+ ground(i,j,size){
+  const b=this.buf('grass'),count=size/STEP,first=b.p.length/3,skip=count+1;
+  for(let n=0;n<=count;n++)for(let m=0;m<=count;m++){
+   let x=i+m*STEP,z=j+n*STEP,h=height(x,z),k=first+n*skip+m;
+   b.p.push(x,h-.16,z);b.uv.push(x/12,z/12);
+   let t=.99+.13*Math.cos(x*.023+z*.007)*Math.sin(z*.038)+.07*Math.sin(x*.056+z*.08);
+   b.col.push(t*1.04,t,t*.87);
+   if(m<count&&n<count)b.i.push(k,k+skip,k+skip+1,k,k+skip+1,k+1)
+  }
+ }
+ surface(id,p,col,scale){
+  let put=q=>this.poly(id,q,col,scale?q.flatMap(t=>[t[0]/scale,t[2]/scale]):null);
+  if(this.terrain)drape(p,put,this.clip);else put(p)
+ }
  buf(id){return this.b[id]??(this.b[id]={p:[],uv:[],col:[],i:[]})}
  poly(id,verts,color,uv,rev=false,col2=null){
   let b=this.buf(id),i=b.p.length/3,cc=rgb(color),dd=col2?rgb(col2):cc;
   for(let j=0;j<verts.length;j++){
-   let c=j>=2?dd:cc;b.p.push(...verts[j]);b.col.push(...c);
+   let c=j>=2?dd:cc,v=verts[j];b.p.push(v[0],v[1]+this.base,v[2]);b.col.push(...c);
    if(uv)b.uv.push(uv[2*j],uv[2*j+1])
   }
   for(let j=2;j<verts.length;j++)if(rev)b.i.push(i,i+j,i+j-1);else b.i.push(i,i+j-1,i+j)
  }
- floor(id,p,y,col=0xffffff,scale=0){
+ floor(id,p,y,col=0xffffff,scale=0,roof=false){
+  if(this.terrain&&!roof){
+   let pts=[];for(let i=0;i<p.length;i+=2)pts.push(new T.Vector2(p[i],p[i+1]));
+   let indices=T.ShapeUtils.triangulateShape(pts,[]);
+   for(let [a,q,d] of indices)this.surface(id,[a,d,q].map(k=>[pts[k].x,y,pts[k].y]),col,scale);
+   return
+  }
   let b=this.buf(id),idx=b.p.length/3,pts=[],c=rgb(col);
-  for(let i=0;i<p.length;i+=2){b.p.push(p[i],y,p[i+1]);b.col.push(...c);if(scale)b.uv.push(p[i]/scale,p[i+1]/scale);pts.push(new T.Vector2(p[i],p[i+1]))}
+  for(let i=0;i<p.length;i+=2){b.p.push(p[i],y+this.base,p[i+1]);b.col.push(...c);if(scale)b.uv.push(p[i]/scale,p[i+1]/scale);pts.push(new T.Vector2(p[i],p[i+1]))}
   for(let [a,q,d] of T.ShapeUtils.triangulateShape(pts,[]))b.i.push(idx+a,idx+d,idx+q)
  }
  strip(id,x,z,dx,dz,w,len,y,color,scale=0){
   let a=dx*len*.5,b=dz*len*.5,u=-dz*w*.5,v=dx*w*.5;
   let p=[[x-a-u,y,z-b-v],[x-a+u,y,z-b+v],[x+a+u,y,z+b+v],[x+a-u,y,z+b-v]];
-  this.poly(id,p,color,scale?p.flatMap(t=>[t[0]/scale,t[2]/scale]):null)
+  this.surface(id,p,color,scale)
  }
  disc(id,x,z,r,y,color,scale=0,n=12){
   let p=[];
   for(let j=0;j<n;j++){let a=j*TAU/n;p.push([x+Math.sin(a)*r,y,z+Math.cos(a)*r])}
-  this.poly(id,p,color,scale?p.flatMap(t=>[t[0]/scale,t[2]/scale]):null)
+  this.surface(id,p,color,scale)
  }
  box(x,y,z,w,h,d,col,yaw=0,id='flat',under=false){
   let a=Math.cos(yaw),b=Math.sin(yaw),u=w*.5,v=d*.5,B=y-h/2,H=y+h/2;
@@ -138,17 +149,21 @@ export class Batch {
   if(R>0)this.poly('flat',q,col)
  }
  shadow(x,z,r,s=r,alpha=.27,y=.002){
-  let b=this.buf('ao'),i=b.p.length/3;b.p.push(x,y,z);b.col.push(.013,.012,.021,alpha);
-  for(let j=0;j<10;j++){let a=j*TAU/10;b.p.push(x+r*Math.sin(a),y,z+s*Math.cos(a));b.col.push(.013,.012,.021,0);b.i.push(i,i+j+1,i+1+(j+1)%10)}
+  let b=this.buf('ao'),i=b.p.length/3;b.p.push(x,y+(this.terrain?height(x,z):0),z);b.col.push(.013,.012,.021,alpha);
+  for(let j=0;j<10;j++){let a=j*TAU/10;let X=x+r*Math.sin(a),Z=z+s*Math.cos(a);b.p.push(X,y+(this.terrain?height(X,Z):0),Z);b.col.push(.013,.012,.021,0);b.i.push(i,i+j+1,i+1+(j+1)%10)}
+ }
+ light(x,z,r,intensity){
+  const quad=[[x-r,.025,z-r],[x-r,.025,z+r],[x+r,.025,z+r],[x+r,.025,z-r]];
+  drape(quad,q=>this.poly('pool',q,[intensity,intensity,intensity],q.flatMap(p=>[(p[0]-x)/(2*r)+.5,(p[2]-z)/(2*r)+.5])))
  }
  finish(shadows=true){
-  let group=new T.Group();
+  let group=new T.Group();group.userData.trees=this.grove;
   for(let [id,b] of Object.entries(this.b)){
    let g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('color',new T.Float32BufferAttribute(b.col,id==='ao'?4:3));g.setIndex(b.i);
    if(b.uv.length)g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));
    if(!mats[id].isMeshBasicMaterial)g.computeVertexNormals();
-   g.computeBoundingSphere();let mesh=new T.Mesh(g,mats[id]);mesh.castShadow=shadows&&(id==='flat'||id==='facade');mesh.receiveShadow=!mats[id].isMeshBasicMaterial;mesh.matrixAutoUpdate=false;if(id==='ao')mesh.renderOrder=1;group.add(mesh)
+   g.computeBoundingSphere();let mesh=new T.Mesh(g,mats[id]);mesh.castShadow=shadows&&(id==='flat'||id==='facade'||id==='bush');mesh.receiveShadow=!mats[id].isMeshBasicMaterial;mesh.matrixAutoUpdate=false;if(id==='ao')mesh.renderOrder=1;group.add(mesh)
   }
   this.b={};return group
  }
@@ -173,10 +188,10 @@ export function makeSky(scene){
  uniform float time,stars; varying vec3 d;
  void main(){
   vec3 v=normalize(d);float h=max(v.y,0.);
-  vec3 col=mix(haze,zenith,pow(smoothstep(-.04,.5,h),.38));
+  vec3 col=mix(haze,zenith,pow(smoothstep(.0,.56,h),.36));
   vec2 uv=v.xz/(h+.055)*.06+vec2(.65+time*.00024,.18);
   float m=texture2D(clouds,uv).r*.8+texture2D(clouds,uv*3.1).r*.2;
-  float c=smoothstep(.57,.687,m)*smoothstep(.02,.17,h);
+  float c=smoothstep(.554,.712,m)*smoothstep(.02,.17,h);
   col=mix(col,mix(haze,light,smoothstep(.54,.65,m)),c*.92);
   float sd=max(0.,dot(v,sun));
   col+=light*(.34*pow(sd,9.)+.36*pow(sd,90.)+.57*pow(sd,1050.)+1.6*smoothstep(.99964,.99978,sd));

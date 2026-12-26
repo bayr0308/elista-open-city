@@ -186,3 +186,75 @@ footer a,footer button{text-decoration:underline}
 }
 @media(max-height:370px){#brand{display:none}#objective{top:12px}#cluster{bottom:125px}}
 
+
+/* Compact dispatch and elevation controls share the existing HUD grid. */
+#tasks{position:absolute;left:var(--pad);top:calc(var(--pad) + 70px);display:flex;align-items:flex-start;flex-direction:column;gap:10px}
+#tasks #objective{position:relative;inset:auto}
+#food{border-radius:13px;border:1px solid #ffffff2b;font-size:.86rem;font-weight:800;line-height:1.2;background:linear-gradient(112deg,#096525f5,#0d402fea);box-shadow:0 6px 16px #0f172229;backdrop-filter:blur(10px);padding:8px 11px 8px 9px;min-height:43px;gap:9px}
+#food b,.foodKicker b{font:bold italic 1rem/1 Arial,sans-serif;letter-spacing:-.05em;-webkit-text-stroke:.45px}
+#food span{color:#d8f6df;font-size:.82rem}
+#food i,.foodKicker i{width:26px;height:26px;display:grid;place-items:center;background:#059338;border-radius:8px;box-shadow:inset 0 0 0 1px #ffffff18}
+#food svg{width:19px;height:19px}
+#food kbd{font-size:.77rem;min-width:21px;padding:3px 4px;background:#102e24a8;border-color:#ffffff47}
+#tools #altitude{padding:0 15px;border-radius:24px;font-variant-numeric:tabular-nums;font-weight:800;font-size:.93rem}
+#altitude svg{color:#cdf0ff}
+.working .objtop{color:#5ff29d}
+.working #progress>i.done{background:#5ff29d}
+.working #pin{color:white;background:#00842f;border-color:#acffd1;box-shadow:0 0 0 4px #0aad603b}
+.working #context,#pause button.green,.pane button.green{color:white;background:#07823a}
+.working #food{background:#103326f0}
+.working #place{font-size:.95rem}
+#pause button.green svg{color:white}
+.foodKicker{display:flex;gap:8px;align-items:center;color:#fff}
+.foodKicker em{margin-left:auto;font-style:normal;color:#a6eac0;font-size:.84rem}
+#pause button.offer{display:flex;gap:5px;width:100%;margin:9px 0;padding:13px 15px;border-radius:13px;border:1px solid #ffffff14;background:#ffffff0b;align-items:stretch;flex-direction:column}
+#pause button.offer:hover{border-color:#5de79880;background:#12663e73}
+.offer>span,.offer>small{display:flex;align-items:center;text-align:left;gap:8px}
+.offer>span{font-weight:800;font-size:1.05rem}
+.offer i,.offer em{margin-left:auto;font-size:.82rem;color:#91efb6;font-style:normal;white-space:nowrap;flex-shrink:0}
+.offer small{font-size:.87rem;font-weight:600;color:#c5cfdc}
+#terrainSwitch,#legend{position:absolute;right:var(--pad);border:1px solid #ffffff25;background:var(--glass);padding:10px 15px;border-radius:30px;font-size:.9rem;backdrop-filter:blur(10px)}
+#terrainSwitch{top:calc(var(--pad) + 166px)}
+#terrainSwitch.on{color:var(--accent)}
+#legend{display:flex;top:calc(var(--pad) + 217px);align-items:center;gap:8px;padding:8px 11px;font-size:.76rem}
+#legend i{width:82px;height:7px;background:linear-gradient(90deg,#164553,#846d46);border-radius:4px}
+@media(max-width:1080px),(max-height:670px){#tasks{top:75px}}
+@media(max-width:880px){#tools #altitude{padding:0 11px;font-size:.85rem}}
+@media(max-width:720px),(pointer:coarse){
+ #food kbd{display:none}#tasks{gap:7px}#food{padding:5px 9px 5px 6px;min-height:36px;border-radius:11px;gap:7px}
+ #food b{font-size:.87rem}#food span{font-size:.76rem}#food i{width:23px;height:23px}
+ #terrainSwitch{top:calc(var(--pad) + 142px);padding:8px 12px}
+ #legend{top:calc(var(--pad) + 188px)}
+}
+@media(max-width:720px){#tasks{top:67px}#tools #altitude{position:absolute;right:0;top:54px;height:37px;white-space:nowrap}#message{top:27vh}}
+@media(max-height:540px){
+ #tasks{top:49px;gap:6px}#food{min-height:31px;padding:4px 8px}#food span{display:none}
+ #tools #altitude{display:none}
+ #terrainSwitch{top:var(--pad);right:calc(var(--pad) + 56px)}
+ #legend{top:calc(var(--pad) + 44px);right:calc(var(--pad) + 56px)}
+}
+@media(max-height:420px) and (pointer:coarse){#food{position:absolute;left:calc(100% + 7px);top:0}#food b{display:none}}
+@media(max-height:370px){#tasks{top:12px}}
+
+
+#tabs{margin:0 0 7px}
+#tabs button{padding:7px 0}
+.mapbox .heading{margin-bottom:13px}
+#destinations .dest{padding:10px}
+@media(max-width:720px){#tabs button{font-size:.84rem;padding:6px 0}#destinations .dest{padding:8px;white-space:nowrap}#routeActions{padding-top:10px;margin-top:8px}}
+@media(max-height:760px) and (min-width:721px){.mapbox{padding:16px}#destinations .dest{padding:8px 10px}.mapbox .heading{margin-bottom:10px}#routeActions{margin-top:8px;padding-top:10px}.mapbox #routeActions button{padding:10px 12px;min-height:39px}}
+
+
+@media(max-width:475px) and (min-height:541px){
+ #hud #context{bottom:calc(262px + env(safe-area-inset-bottom));max-width:86vw;font-size:.81rem;padding:9px 14px}
+ #hud #message{width:75vw;min-width:0;font-size:.82rem}
+ #hud.working .objtop{letter-spacing:.025em;gap:5px}
+ #hud.working #place{font-size:.84rem}
+}
+@media(max-width:365px) and (min-height:541px){
+ #hud #context{bottom:calc(244px + env(safe-area-inset-bottom))}
+ #hud #altitude{padding:0 10px}
+ #hud.working #food b{font-size:.8rem}
+}
+
+#altitude small{color:#c6ebff;line-height:1;font-size:.81rem}

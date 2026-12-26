@@ -48,7 +48,8 @@ export const buildings=[],roads=[],areas=[],nodes=new Map();
 export function addWall(b){walls.add(b,b.L-3,b.T-3,b.R+3,b.B+3)}
 function coords(m,k){return m.slice(k).map(x=>x*.1)}
 for(let a of raw.buildings){
- let b=polygon(coords(a,2));if(b.area<1)continue;
+ let b=polygon(coords(a,6));if(b.area<1)continue;
+ b.id=a[2];b.num=a[3];b.street=names[a[4]];b.year=a[5];
  b.kind=a[0];b.levels=a[1];b.seed=Math.round(b.x*1083+b.z*2119);
  buildings.push(b);buildIndex.add(b,b.x,b.z);addWall(b)
 }
@@ -62,7 +63,7 @@ function node(x,z){
 }
 for(let a of raw.roads){
  let [kind,w,n,lanes]=a,walk=kind>=8&&kind<12;w*=.1;
- let prev=node(a[4]*.1,a[5]*.1),offset=0;
+ let prev=node(a[4]*.1,a[5]*.1),offset=0,before=null;
  for(let j=6;j<a.length;j+=2){
   let x=a[j]*.1,z=a[j+1]*.1,X=prev.x,Z=prev.z,parts=Math.ceil(Math.hypot(x-X,z-Z)/85);
   for(let k=1;k<=parts;k++){
@@ -72,7 +73,8 @@ for(let a of raw.roads){
    prev.links.push([next,r]);next.links.push([prev,r]);
    if(!walk){prev.degree++;next.degree++;prev.w=Math.max(prev.w,w);next.w=Math.max(next.w,w)}
    let m=w*.5+9;streets.add(r,Math.min(prev.x,next.x)-m,Math.min(prev.z,next.z)-m,Math.max(prev.x,next.x)+m,Math.max(prev.z,next.z)+m);
-   roads.push(r);roadIndex.add(r,r.x,r.z);prev=next
+   if((kind===5||kind===4)&&before)before.next=r;
+   before=r;roads.push(r);roadIndex.add(r,r.x,r.z);prev=next
   }
  }
 }
@@ -90,6 +92,7 @@ export function roadName(p){
  if(Math.abs(p.x)<55&&Math.abs(p.z)<79)return 'Площадь Ленина';
  if(dist(p,places[3])<100)return 'Центральный хурул';
  if(dist(p,places[4])<180)return 'Сити-Чесс';
+ for(let i=2;i<districts.length;i++)if(dist(p,districts[i])<153)return districts[i].name;
  if(p.x<-55&&p.x>-630&&p.z>10&&p.z<155&&landIndex.at(p.x,p.z).some(b=>b.kind===2&&inside(p.x,p.z,b.p)))return 'Парк «Дружба»';
  let s=nearRoad(p.x,p.z,true,85,r=>r.n);
  return (s&&s.d<160)?names[s.r.n].replace(/^улица /,'ул. ').replace(/^проспект /,'пр-т '):'Элиста'
@@ -101,14 +104,36 @@ export function rectWall(x,z,rx,rz,yaw=0) {
  addWall(polygon(p))
 }
 roundWall(4.32,-6.06,9.65);
+export const features=grid(140),lots=grid(140);
+for(let [type,x,z,name] of raw.fixtures){
+ if(type>=0)features.add({type,x:x/10,z:z/10,name},x/10,z/10)
+}
+for(let [wall,...pts] of raw.fences){
+ for(let j=2;j<pts.length;j+=2){
+  let x=pts[j-2]*.1,z=pts[j-1]*.1,u=pts[j]*.1,v=pts[j+1]*.1,d=Math.hypot(u-x,v-z);
+  if(d<1||d>730)continue;
+  lots.add({wall,x,z,u,v,d},(x+u)/2,(z+v)/2)
+ }
+}
+for(let [type,X,Z,name] of raw.shops){
+ let x=X/10,z=Z/10;
+ let b=walls.at(x,z).find(o=>o.p&&o.id&&inside(x,z,o.p));
+ if(b&&!b.shop)b.shop={type,x,z,name}
+}
 const props=grid(14);
 export function registerProps(group,items=[]){
+ const entries=[];
  for(let item of items){
-  let [x,z,r]=item,b={x,z,r,L:x-r,T:z-r,R:x+r,B:z+r};
-  props.add(b,x-2,z-2,x+2,z+2);
-  item.push(b)
+  let b;
+  if(item.p)b=item;
+  else{
+   let [x,z,r]=item;
+   b={x,z,r,L:x-r,T:z-r,R:x+r,B:z+r}
+  }
+  props.add(b,b.L-2,b.T-2,b.R+2,b.B+2);
+  entries.push(b)
  }
- group.userData.releaseProps=()=>{for(let [x,z,r,b] of items)props.remove(b,x-2,z-2,x+2,z+2)}
+ group.userData.releaseProps=()=>{for(let b of entries)props.remove(b,b.L-2,b.T-2,b.R+2,b.B+2)}
 }
 export function penetration(x,z,r,decor=false){
  let hit=null,maxDepth=0;
@@ -165,3 +190,11 @@ export function route(a,b,walk=false){
  }
  return [a,b]
 }
+
+export const districts=[
+ {name:'6-й проезд',short:'6-й проезд',x:-484.8,z:1773,yaw:-.215,desc:'Спуск к балке. Посмотри, как меняется высота на пути в сторону центра.'},
+ {name:'Улица Чехова',short:'ул. Чехова',x:-401.3,z:647,yaw:-2.882,desc:'Частные дома на склоне. Включи панораму, чтобы увидеть всю улицу.'},
+ {name:'1-й микрорайон',short:'1-й мкр.',x:-845.4,z:-1038.5,yaw:1.628,desc:'Дворы у улицы Джангара. Посмотри на кладку пятиэтажек и разные балконы.'},
+ {name:'8-й микрорайон',short:'8-й мкр.',x:3573,z:555,yaw:2.764,desc:'Многоэтажные дома и дворовые проезды рядом с улицей М. Эсамбаева.'},
+ {name:'9-й микрорайон',short:'9-й мкр.',x:2824,z:1151,yaw:1.176,desc:'Квартал малоэтажных домов к востоку от Сити-Чесс.'}
+];

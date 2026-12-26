@@ -2,3 +2,7 @@ node_modules/
 osm.json
 *.log
 .DS_Store
+
+context.json
+*.tif
+test-site/

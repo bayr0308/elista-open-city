@@ -46,12 +46,14 @@ function rig() {
     const forearm = bone('forearm'+s,elbow,0,0);
     return {s,thigh,knee,calf,shoe,shoulder,elbow,forearm};
   });
-  return {bones,pelvis,chest,head,sides};
+  return {bone,bones,roots:[pelvis],pelvis,chest,head,sides};
 }
 
-function tailor(v, {pelvis,chest,head,sides}) {
+function tailor(v, rig, kit) {
+  const {pelvis,chest,head,sides}=rig;
   const hero = !v, longHair = v===2 || v===4 || v===6;
-  const [red, dark, ivory, pants, hair, skin] = outfits[v];
+  const [red, dark, ivory, pants] = kit?.colors ?? outfits[v];
+  const [,,,,hair,skin] = outfits[v];
   const white=0xf5f2e8, black=0x171b26, gold=0xffc549;
   const colorCache = new Map();
   function rgb(c) {
@@ -192,10 +194,12 @@ function tailor(v, {pelvis,chest,head,sides}) {
       }
       if (eight) panel(chest,ivory,[[x-.018,1.248],[x+.018,1.248],[x+.018,1.272],[x-.018,1.272]].map(([u,y])=>back(u,y)));
     };
-    digit(-.055,false); digit(.055,true);
-    for (const s of [-1,0,1]) {
-      panel(chest,gold,[back(s*.006,1.408),back(s*.024+.011,1.427),
-        back(s*.045,s?1.445:1.461),back(s*.024-.011,1.427)]);
+    if (!kit) {
+      digit(-.055,false); digit(.055,true);
+      for (const s of [-1,0,1]) {
+        panel(chest,gold,[back(s*.006,1.408),back(s*.024+.011,1.427),
+          back(s*.045,s?1.445:1.461),back(s*.024-.011,1.427)]);
+      }
     }
     for (const s of [-1,1]) {
       const strip = (j,x,z,m)=>vertex([s*(x+.0065*m),shell[j][0],z+.004*m],dark,shell[j][5]||chest);
@@ -205,8 +209,10 @@ function tailor(v, {pelvis,chest,head,sides}) {
       if (s>0) faces.push(a,c,d,a,d,b,c,e,f,c,f,d);
       else faces.push(a,d,c,a,b,d,c,f,e,c,d,f);
     }
-    panel(chest,ivory,[[-.128,1.304,-.12],[-.128,1.316,-.12],[-.075,1.329,-.137],[-.075,1.317,-.137]]);
-    panel(chest,ivory,[[-.128,1.284,-.12],[-.128,1.296,-.12],[-.075,1.309,-.137],[-.075,1.297,-.137]]);
+    if (!kit) {
+      panel(chest,ivory,[[-.128,1.304,-.12],[-.128,1.316,-.12],[-.075,1.329,-.137],[-.075,1.317,-.137]]);
+      panel(chest,ivory,[[-.128,1.284,-.12],[-.128,1.296,-.12],[-.075,1.309,-.137],[-.075,1.297,-.137]]);
+    }
   }
 
   for (const {s,thigh,knee,calf,shoe,shoulder,elbow,forearm} of sides) {
@@ -328,31 +334,36 @@ function tailor(v, {pelvis,chest,head,sides}) {
     if (j===0) p[1]+=max(0,sin(2*t))*.01;
     if (j===1) p[1]+=sin(3*t)*.006;
     if (j>2) p[1]+=sin(2*t)*.007;
+    if (kit && p[1]>1.724) {
+      p[0]*=.925;
+      p[1]=1.724+(p[1]-1.724)*.88;
+      p[2]*=.926;
+    }
   });
   if (hero) {
-    for (let i=0;i<5;i++) oval(head,shade(hair,1.15+i*.098),
+    if (!kit) for (let i=0;i<5;i++) oval(head,shade(hair,1.15+i*.098),
       -.087+.038*i,1.764+.014*sin(i*.86),-.086-.024*sin(i*.86),
       .036,.038+.009*sin(i*.86),.048,8,.025);
     for (const s of [-1,1]) {
       oval(head,hair,s*.093,1.692,-.049,.012,.051,.026,6);
-      oval(head,hair,s*.092,1.734,-.073,.017,.045,.028,7,s*.007);
+      if (!kit) oval(head,hair,s*.092,1.734,-.073,.017,.045,.028,7,s*.007);
     }
   }
   if (longHair) {
     oval(head,hair,0,1.656,.076,.114,.146,.067,10);
     oval(head,hair,0,1.727,.141,.064,.069,.058,8);
-    if (v!==4) oval(head,hair,0,1.575,.171,.053,.153,.052,9);
+    if (v!==4 && !kit) oval(head,hair,0,1.575,.171,.053,.153,.052,9);
   }
 
   // Distinct silhouettes for the walkers, even when seen from a distance.
-  if (v===1 || v===5) {
+  if (!kit && (v===1 || v===5)) {
     const canvas=v===1?dark:ivory;
     loft(head,canvas,[[1.712,.118,.137,-.014],[1.752,.12,.136,-.014],
       [1.804,.101,.115,-.013],[1.828,.051,.056,-.015]],11,.92);
     loft(head,canvas,[[1.715,.103,.08,-.13],[1.726,.103,.08,-.13]],9,.75);
     block(head,white,0,1.762,-.149,.048,.021,.009);
   }
-  if (v===2 || v===5) {
+  if (!kit && (v===2 || v===5)) {
     const bag=v===2?0x5b3432:0x283544;
     const pouch=v===2?0x954d3b:0x3f5064;
     loft(chest,bag,[[1.078,.131,.042,.163],[1.127,.151,.079,.161],
@@ -373,13 +384,14 @@ function tailor(v, {pelvis,chest,head,sides}) {
     }
     block(head,black,0,1.661,-.13,.038,.007,.01);
   }
-  if (v===4 || v===6) {
+  if (!kit && (v===4 || v===6)) {
     const scarf=v===4?0xf9cb81:0xe9a4ac;
     loft(chest,scarf,[[1.417,.139,.118,-.012],[1.481,.13,.114,-.013],
       [1.528,.117,.102,-.012]],9,.85);
     block(chest,scarf,.082,1.345,-.138,.065,.222,.019,.018);
   }
 
+  kit?.decorate({hero,rig,loft,block,oval,panel,faces,vertex});
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -413,7 +425,7 @@ const path=(k,u,r,s=0,end=s)=>lerp(sample(walkSwing[k],u,s,end),sample(runSwing[
 const soft=x=>clamp(x)**2*(3-2*clamp(x));
 const footY=toe=>ankleY*cos(toe)+max(.078*sin(toe),-.19*sin(toe));
 
-function animate({sides,pelvis,chest,head},v) {
+function animate({sides,pelvis,chest,head},v,loaded) {
   let time=v*.94, cycle=(v*.371)%1, speed=0, jump=0;
   const height=outfits[v][6], upper=hipY-kneeY, lower=kneeY-ankleY;
   return (dt,velocity=0,airborne=false)=>{
@@ -485,28 +497,32 @@ function animate({sides,pelvis,chest,head},v) {
       const back=.144+active*(.054+.217*run);
       const arm=-back+swing*(.375+.459*run)+s*breath*.026*(1-active);
       const flex=.305+active*(.14+.886*run)+swing*(.112+.118*run);
-      shoulder.rotation.set(lerp(arm,raised?-1.19:.64,jump),0,s*(.107+.043*active+.25*jump),'ZXY');
+      shoulder.rotation.set(lerp(arm,raised?-1.19:.64,jump),0,s*(.107+.043*active+.25*jump+(loaded?.065:0)),'ZXY');
       elbow.rotation.x=forearm.rotation.x=lerp(flex,raised?.68:1.41,jump)*.5;
       forearm.rotation.z=-s*(.135+.085*run);
     }
   };
 }
 
-export function makeRunner(variant=0) {
+// Optional equipment is skinned into the same mesh so the number of draw
+// calls stays constant, even for an outfit with animated accessories.
+export function makeRunner(variant=0,kit=null) {
   const index=Math.abs(Math.trunc(variant));
   const v=index?1+((index-1)%6):0;
   const root=new T.Group();
   const skeleton=rig();
-  const geometry=geometryCache[v] ??= tailor(v,skeleton);
+  kit?.extendRig?.(skeleton);
+  const cache=kit?.cache ?? geometryCache;
+  const geometry=cache[v] ??= tailor(v,skeleton,kit);
   const body=new T.SkinnedMesh(geometry,fabric);
-  body.add(skeleton.pelvis);
+  body.add(...skeleton.roots);
   body.bind(new T.Skeleton(skeleton.bones));
   body.boundingSphere=new T.Sphere(new T.Vector3(0,.92,0),1.24);
   body.castShadow=body.receiveShadow=true;
   body.scale.setScalar(outfits[v][6]);
   if (v && !(v%2)) body.scale.x*=.93;
   root.add(body);
-  root.userData.step=animate(skeleton,v);
+  root.userData.step=kit?.animate?.(skeleton,v,body.scale.y) ?? animate(skeleton,v,!!kit);
   root.userData.step(0);
   return root;
 }
