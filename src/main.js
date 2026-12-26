@@ -249,7 +249,7 @@ function boot(){
   release();stop=true;modal=id;fx.silence();$('hud').hidden=true;$('panel').hidden=false;$('atlas').hidden=id!=='map';$('pause').hidden=id==='map';
   if(id==='map'){
    state.wards=state.goal?.ward!==undefined;
-   updateRoute();pick(state.goal?.site??state.goal?.ward??-1,state.goal?.site===undefined&&state.goal?.ward===undefined?state.goal:null,false);
+   if(!state.path.length&&state.goal)updateRoute();pick(state.goal?.site??state.goal?.ward??-1,state.goal?.site===undefined&&state.goal?.ward===undefined?state.goal:null,false);
    let p=state.player,q=state.goal||p,mid={x:(p.x+q.x)/2,z:(p.z+q.z)/2};
    map.focus(mid,Math.min(innerWidth<680?.62:1.04,(Math.max(260,innerWidth-430)*.78)/(Math.abs(p.x-q.x)+50),(innerHeight*.46)/(Math.abs(p.z-q.z)+70)));return
   }
@@ -315,7 +315,7 @@ function boot(){
 
  function run(a){
   if(!a)return;
-  fx.unlock();
+  if(a!=='map')fx.unlock();
   if(/^(color|quality|time|pick)\d+$/.test(a)){
    let n=+a.at(-1);
    if(a.startsWith('pick')){pick(n);return}
@@ -405,7 +405,7 @@ function boot(){
    if(k==='Escape'||k==='KeyP'||(k==='KeyM'&&modal==='map')||(k==='KeyG'&&modal==='food'))close();
    else if(k==='KeyM')openPanel('map');return
   }
-  fx.unlock();held.add(k);
+  if(k!=='KeyM')fx.unlock();held.add(k);
   if(k==='Space')actor.jump();
   if(keyMap[k])run(keyMap[k])
  });
