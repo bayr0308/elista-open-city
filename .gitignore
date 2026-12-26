@@ -6,3 +6,7 @@ osm.json
 context.json
 *.tif
 test-site/
+
+/elista-open-city.html
+/test-results/
+/tools/blender/*.blend1

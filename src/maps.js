@@ -14,18 +14,22 @@ function dot(c,x,z,r,bg,outline='#102032',thick=2){
 function arrow(c,x,y,angle,size){
  c.save();c.translate(x,y);c.rotate(-angle);c.beginPath();c.moveTo(0,-size);c.lineTo(size*.74,size*.77);c.lineTo(0,size*.48);c.lineTo(-size*.74,size*.77);c.closePath();c.lineWidth=4;c.strokeStyle='#142035';c.stroke();c.fillStyle='#56d8ff';c.fill();c.strokeStyle='#ffffff';c.lineWidth=1.6;c.stroke();c.restore()
 }
-const mini=$('mini').getContext('2d'),big=$('bigmap').getContext('2d');
+const mini=$('mini').getContext('2d'),big=$('bigmap').getContext('2d',{alpha:false});
 const accent='#ffda46';
 let miniHash='',terrain;
 // Static map tiles stay independent of the route, camera, pins and player.
 // Bound both work per frame and memory. A tile has a bleed around all four edges.
 const tiles=new Map(),edges=384,bleed=2,maxTiles=matchMedia('(pointer:coarse)').matches?30:64;
-const labels=roads.filter(r=>r.kind<=3&&r.len>=36&&r.n);
+const labels=roads.filter(r=>r.kind<=3&&r.len>=36&&r.n).map(r=>({
+  x:r.x,z:r.z,n:r.n,title:names[r.n].replace('улица ','ул. '),angle:Math.atan2(r.dz,r.dx)+(r.dx<0?Math.PI:0)
+ }));
+const canSnapshot=typeof OffscreenCanvas!=='undefined'&&typeof OffscreenCanvas.prototype.transferToImageBitmap==='function';
 let queued=false,refresh,footprints;
 function buildTile(i,j,scale,style) {
  const size=edges/scale,x=i*size,z=j*size,rx=x+size/2,rz=z+size/2;
  const pad=bleed/scale+12,L=x-pad,T=z-pad,R=x+size+pad,B=z+size+pad;
- const tile=document.createElement('canvas');tile.width=tile.height=edges+bleed*2;
+ const tile=canSnapshot?new OffscreenCanvas(edges+bleed*2,edges+bleed*2):document.createElement('canvas');
+ if(!canSnapshot)tile.width=tile.height=edges+bleed*2;
  const c=tile.getContext('2d',{alpha:false,willReadFrequently:true});
  const mini=style===2,topo=style===1;
  c.fillStyle=mini?'#283344':'#1c2938';c.fillRect(0,0,tile.width,tile.height);
@@ -76,7 +80,7 @@ function buildTile(i,j,scale,style) {
   }
   c.stroke()
  }
- return tile
+ return canSnapshot?tile.transferToImageBitmap():tile
 }
 function drawTiles(c,mx,my,w,h,pos,k,small,relief){
  const style=small?2:relief?1:0;
@@ -102,16 +106,20 @@ function drawTiles(c,mx,my,w,h,pos,k,small,relief){
   let extra=.6/k;
   c.drawImage(p.tile,bleed-extra*scale,bleed-extra*scale,edges+extra*2*scale,edges+extra*2*scale,p.x-extra,p.z-extra,size+extra*2,size+extra*2)
  }
- while(tiles.size>Math.max(maxTiles,(i1-i0+1)*(j1-j0+1)+4))tiles.delete(tiles.keys().next().value);
+ while(tiles.size>Math.max(maxTiles,(i1-i0+1)*(j1-j0+1)+4)){
+  const key=tiles.keys().next().value;
+  tiles.get(key)?.close?.();tiles.delete(key)
+ }
  if(missing)refresh?.()
 }
 function drawMap(c,w,h,pos,k,yaw,state,small=false){
  const {player,car,drive,path,goal,visited,selected,race}=state;
- let wards=!small&&state.wards,pins=wards?districts:places;
+ let wards=!small&&state.wards,cafes=!small&&state.cafes;
+ let pins=(state.job||race)&&!small?[]:cafes?state.venues:wards?districts:places;
  let mx=small?w*.5:innerWidth<=720?w*.5:w*.5+157,my=small?h*.5:innerWidth<=720?h*.33:h*.5;
  let radius=Math.hypot(w*.5+Math.abs(mx-w*.5),h*.5+Math.abs(my-h*.5))/k+120;
- let list=labels;
- let toXY=(x,z)=>[mx+k*((x-pos.x)*Math.cos(yaw)-(z-pos.z)*Math.sin(yaw)),my+k*((z-pos.z)*Math.cos(yaw)+(x-pos.x)*Math.sin(yaw))];
+ const sin=Math.sin(yaw),cos=Math.cos(yaw);
+ let toXY=(x,z)=>[mx+k*((x-pos.x)*cos-(z-pos.z)*sin),my+k*((z-pos.z)*cos+(x-pos.x)*sin)];
  c.fillStyle=small?'#283344':'#1c2938';c.fillRect(0,0,w,h);
  c.save();c.translate(mx,my);c.rotate(yaw);c.scale(k,k);c.translate(-pos.x,-pos.z);c.lineCap='round';c.lineJoin='round';
  drawTiles(c,mx,my,w,h,pos,k,small,state.relief);
@@ -132,14 +140,16 @@ function drawMap(c,w,h,pos,k,yaw,state,small=false){
  }
  if(!small&&k>.19){
   let used=[],seen=new Set;c.font='700 12px Manrope';c.textAlign='center';c.textBaseline='middle';
-  for(let r of list){
-   if(r.kind>3||r.len<36||!r.n||seen.has(r.n))continue;
-   let [x,y]=toXY(r.x,r.z);if(x<70||y<30||x>w-60||y>h-35||used.some(p=>Math.hypot(x-p[0],y-p[1])<148))continue;
-   if(pins.some(p=>{let [a,b]=toXY(p.x,p.z);return Math.hypot(x-a,y-b)<86}))continue;
+  const anchors=pins.map(p=>toXY(p.x,p.z));
+  const inside=(x,y,p,d)=>{for(let a of p)if((x-a[0])**2+(y-a[1])**2<d*d)return true;return false};
+  for(let r of labels){
+   if(seen.has(r.n))continue;
+   let x=mx+k*(r.x-pos.x),y=my+k*(r.z-pos.z);
+   if(x<(w>720?332:51)||y<30||x>w-60||y>h-35||inside(x,y,used,148))continue;
+   if(inside(x,y,anchors,86))continue;
    used.push([x,y]);seen.add(r.n);
-   c.save();c.translate(x,y);let a=Math.atan2(r.dz,r.dx);if(Math.cos(a)<0)a+=Math.PI;
-   c.rotate(a);c.lineWidth=3.5;c.strokeStyle='#223345';c.fillStyle='#d5e0ef';
-   let text=names[r.n].replace('улица ','ул. ');c.strokeText(text,0,0);c.fillText(text,0,0);c.restore()
+   c.save();c.translate(x,y);c.rotate(r.angle);c.lineWidth=3.5;c.strokeStyle='#223345';c.fillStyle='#d5e0ef';
+   c.strokeText(r.title,0,0);c.fillText(r.title,0,0);c.restore()
   }
  }
  c.font='800 14px Manrope';c.textBaseline='middle';c.textAlign='center';
@@ -148,15 +158,15 @@ function drawMap(c,w,h,pos,k,yaw,state,small=false){
   if(small){
    if(!race&&goal?.site!==i)dot(c,x,y,4.8,visited.includes(i)?'#6ae4b7':'#f8f6df');
   }else{
-   let on=selected===i,done=!wards&&visited.includes(i),col=on?accent:done?'#5aeabe':'#fff';
+   let on=selected===i,done=!wards&&!cafes&&visited.includes(i),col=on?accent:cafes?'#8cffb8':done?'#5aeabe':'#fff';
    if(on)dot(c,x,y,24,'#ffde4733',accent,1.3);
    dot(c,x,y,on?16:13,col);c.fillStyle='#1b2b3e';c.fillText(i+1,x,y+.5);
-   if(k>.53||on||i>2&&k>.11){
+   if(on||(cafes?k>.54:k>.53||i>2&&k>.11)){
     c.fillStyle=col;c.lineWidth=4;c.strokeStyle='#152437';c.strokeText(p.short,x,y-28);c.fillText(p.short,x,y-28)
    }
   }
  }
- if(goal&&(small||goal.site===undefined&&!(wards&&goal.ward!==undefined)||!small&&wards&&goal.site!==undefined)){
+ if(goal&&(small||!(goal.site!==undefined&&!wards&&!cafes||goal.ward!==undefined&&wards||goal.venue!==undefined&&cafes))){
   let [x,y]=toXY(goal.x,goal.z);
   if(small){
    let d=Math.hypot(x-mx,y-my);if(d>w*.439){x=mx+(x-mx)*w*.439/d;y=my+(y-my)*w*.439/d}
@@ -229,9 +239,9 @@ export function atlas(state,onPick){
  };
  big.canvas.onpointercancel=big.canvas.onlostpointercapture=e=>{if(touches.delete(e.pointerId))resetGesture(false)};
  big.canvas.onpointerup=e=>{
-  if(pan?.tap&&Math.hypot(e.clientX-pan.x,e.clientY-pan.y)<6){
+  if(!state.job&&!state.race&&pan?.tap&&Math.hypot(e.clientX-pan.x,e.clientY-pan.y)<6){
    let p=coords(e.clientX,e.clientY),idx=-1,d=24;
-   (state.wards?districts:places).forEach((v,i)=>{let l=dist(v,p)*k;if(l<d){d=l;idx=i}});
+   (state.cafes?state.venues:state.wards?districts:places).forEach((v,i)=>{let l=dist(v,p)*k;if(l<d){d=l;idx=i}});
    if(idx>=0)onPick(idx);else onPick(-1,{x:clamp(p.x,box[0]+8,box[2]-8),z:clamp(p.z,box[1]+8,box[3]-8)})
   }
   touches.delete(e.pointerId);resetGesture(false)
